@@ -1,6 +1,7 @@
 
+import "maplibre-gl/dist/maplibre-gl.css";
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 import type { Sensor } from "@/hooks/useSupabaseData";
 
@@ -9,66 +10,131 @@ type SensorMapProps = {
 };
 
 export default function SensorMap({ sensors }: SensorMapProps) {
-  const [MapComponent, setMapComponent] =
-    React.useState<React.ComponentType<any> | null>(null);
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const mapRef = React.useRef<any>(null);
+  const mapLibreRef = React.useRef<any>(null);
+  const markersRef = React.useRef<any[]>([]);
+
+  const [mapReady, setMapReady] = React.useState(false);
 
   React.useEffect(() => {
-    import("react-leaflet").then((ReactLeaflet) => {
-      import("leaflet").then((LeafletModule) => {
-        const L = LeafletModule.default;
+    let cancelled = false;
+    let map: any = null;
 
-        const icon = new L.Icon({
-          iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-          iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-          shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-          iconSize: [25, 41],
-          iconAnchor: [12, 41],
+    async function initializeMap() {
+      try {
+        const MapLibre = await import("maplibre-gl");
+
+        if (cancelled || !containerRef.current) return;
+
+        // Configure the locally hosted worker before creating the map.
+        MapLibre.setWorkerUrl("/maplibre-gl-worker.mjs");
+
+        mapLibreRef.current = MapLibre;
+
+        map = new MapLibre.Map({
+          container: containerRef.current,
+          style: "https://tiles.openfreemap.org/styles/liberty",
+          center: [76.335, 9.684],
+          zoom: 14,
         });
 
-        const Map = () => (
-          <ReactLeaflet.MapContainer
-            center={[9.684, 76.335]}
-            zoom={14}
-            style={{ width: "100%", height: "240px" }}
-          >
-            <ReactLeaflet.TileLayer
-              attribution="© OpenStreetMap contributors"
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
+        mapRef.current = map;
 
-            {sensors.map((sensor) => (
-              <ReactLeaflet.Marker
-                key={sensor.id}
-                position={[sensor.lat, sensor.lng]}
-                icon={icon}
-              >
-                <ReactLeaflet.Popup>
-                  <strong>{sensor.name}</strong>
-                  <br />
-                  Category: {sensor.category}
-                </ReactLeaflet.Popup>
-              </ReactLeaflet.Marker>
-            ))}
-          </ReactLeaflet.MapContainer>
+        map.addControl(
+          new MapLibre.NavigationControl(),
+          "top-right"
         );
 
-        setMapComponent(() => Map);
-      });
-    });
-  }, [sensors]);
+        map.on("load", () => {
+          if (!cancelled) {
+            setMapReady(true);
+          }
+        });
 
-  if (!MapComponent) {
-    return (
-      <View style={{ height: 240, alignItems: "center", justifyContent: "center" }}>
-        <Text>Loading sensor map...</Text>
-      </View>
-    );
-  }
+        map.on("error", (event: any) => {
+          console.error("MapLibre error:", event.error);
+        });
+      } catch (error) {
+        console.error("Map initialization failed:", error);
+      }
+    }
+
+    initializeMap();
+
+    return () => {
+      cancelled = true;
+
+      markersRef.current.forEach((marker) => marker.remove());
+      markersRef.current = [];
+
+      map?.remove();
+
+      mapRef.current = null;
+      mapLibreRef.current = null;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    const map = mapRef.current;
+    const MapLibre = mapLibreRef.current;
+
+    if (!map || !MapLibre || !mapReady) return;
+
+    markersRef.current.forEach((marker) => marker.remove());
+    markersRef.current = [];
+
+    sensors.forEach((sensor) => {
+      const element = document.createElement("div");
+
+      Object.assign(element.style, {
+        width: "18px",
+        height: "18px",
+        borderRadius: "50%",
+        backgroundColor: "#0D9488",
+        border: "3px solid white",
+        boxShadow: "0 2px 8px rgba(0,0,0,0.35)",
+        cursor: "pointer",
+      });
+
+      const popup = document.createElement("div");
+
+      const title = document.createElement("strong");
+      title.textContent = sensor.name;
+
+      const category = document.createElement("div");
+      category.textContent = `Category: ${sensor.category}`;
+
+      popup.appendChild(title);
+      popup.appendChild(category);
+
+      const marker = new MapLibre.Marker({ element })
+        .setLngLat([sensor.lng, sensor.lat])
+        .setPopup(
+          new MapLibre.Popup({ offset: 20 }).setDOMContent(popup)
+        )
+        .addTo(map);
+
+      markersRef.current.push(marker);
+    });
+  }, [sensors, mapReady]);
 
   return (
-    <View style={{ height: 240, overflow: "hidden", borderRadius: 14 }}>
-      <MapComponent />
+    <View
+      style={{
+        height: 240,
+        width: "100%",
+        overflow: "hidden",
+        borderRadius: 14,
+      }}
+    >
+      <div
+        ref={containerRef}
+        style={{
+          height: "240px",
+          width: "100%",
+        }}
+      />
     </View>
   );
 }
-
