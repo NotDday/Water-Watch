@@ -1,3 +1,7 @@
+
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
 import React from "react";
 import {
   Alert,
@@ -8,18 +12,20 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
 import Animated, { FadeIn, FadeInDown, FadeInLeft } from "react-native-reanimated";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AnimatedGauge } from "@/components/ui/animated-gauge";
 import { GlassCard } from "@/components/ui/glass-card";
 import { GradientBackground } from "@/components/ui/gradient-background";
-import { BorderRadius, Palette, type AppPalette, getRiskColor } from "@/constants/theme";
+import { BorderRadius, getRiskColor, Palette, type AppPalette } from "@/constants/theme";
 import { useAppTheme } from "@/context/theme-context";
-import { useStations, useLatestReadings, useLatestPredictions } from "@/hooks/useSupabaseData";
+import {
+  useLatestPredictions,
+  useLatestReadings,
+  useSensors,
+  useStations,
+} from "@/hooks/useSupabaseData";
 
 const { width: SCREEN_W } = Dimensions.get("window");
 
@@ -37,6 +43,7 @@ type MetricTileProps = {
 function MetricTile({ icon, label, value, unit, accentColor, delay }: MetricTileProps) {
   const { palette } = useAppTheme();
   const styles = React.useMemo(() => getStyles(palette), [palette]);
+
   return (
     <Animated.View entering={FadeInDown.duration(500).delay(delay)} style={[styles.metricTile, { width: METRIC_TILE_W }]}>
       <GlassCard style={styles.metricCard}>
@@ -49,7 +56,10 @@ function MetricTile({ icon, label, value, unit, accentColor, delay }: MetricTile
         <View style={[styles.metricIconWrap, { backgroundColor: accentColor + "22" }]}>
           {icon}
         </View>
-        <Text style={[styles.metricValue, { color: palette.textPrimary }]}>{value}<Text style={[styles.metricUnit, { color: palette.textSecondary }]}> {unit}</Text></Text>
+        <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
+          {value}
+          <Text style={[styles.metricUnit, { color: palette.textSecondary }]}> {unit}</Text>
+        </Text>
         <Text style={[styles.metricLabel, { color: palette.textTertiary }]}>{label}</Text>
       </GlassCard>
     </Animated.View>
@@ -66,12 +76,15 @@ function StationDot({ station, riskLevel, active }: StationDotProps) {
   const { palette } = useAppTheme();
   const styles = React.useMemo(() => getStyles(palette), [palette]);
   const riskColor = getRiskColor(riskLevel);
+
   return (
     <View style={styles.stationDot}>
       <View style={[styles.dotOuter, { borderColor: riskColor + "60" }]}>
         <View style={[styles.dotInner, { backgroundColor: riskColor }]} />
       </View>
-      <Text style={[styles.dotLabel, { color: palette.textTertiary }]}>{station?.location ? station.location.split(" ")[0] : ""}</Text>
+      <Text style={[styles.dotLabel, { color: palette.textTertiary }]}>
+        {station?.location ? station.location.split(" ")[0] : ""}
+      </Text>
     </View>
   );
 }
@@ -81,30 +94,58 @@ export default function HomeScreen() {
   const { palette } = useAppTheme();
   const styles = React.useMemo(() => getStyles(palette), [palette]);
 
+  // Fetch stations
   const { stations } = useStations();
-  const stationIds = React.useMemo(() => stations.map((s) => s.id), [stations]);
-  const { readings: readingsMap } = useLatestReadings(stationIds);
-  const { predictions } = useLatestPredictions(stationIds);
 
+  // Use the first station for the existing dashboard
   const currentStation = stations[0];
-  const currentStationId = currentStation?.id ?? "";
-  const readings = readingsMap[currentStationId];
-  const prediction = predictions.find((p) => p.station_id === currentStationId);
+  const currentStationId = currentStation?.id ?? null;
+
+  // Fetch sensors belonging to the selected station
+  const { sensors } = useSensors(currentStationId);
+
+  // Get sensor IDs
+  const sensorIds = React.useMemo(
+    () => sensors.map((sensor) => sensor.id),
+    [sensors]
+  );
+
+  // Fetch latest readings and predictions by sensor ID
+  const { readings: readingsMap } = useLatestReadings(sensorIds);
+  const { predictions } = useLatestPredictions(sensorIds);
+
+  // Use the first sensor for the dashboard metrics
+  const currentSensorId = sensorIds[0];
+
+  const readings = currentSensorId
+    ? readingsMap[currentSensorId]
+    : undefined;
+
+  const prediction = currentSensorId
+    ? predictions[currentSensorId]
+    : undefined;
 
   const riskColor = getRiskColor(prediction?.risk_level);
   const riskProbability = prediction?.risk_probability ?? 0;
   const riskLabel = prediction?.risk_level ?? "Unknown";
 
   const now = new Date();
-  const timeStr = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-  const dateStr = now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  const timeStr = now.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const dateStr = now.toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 
   return (
     <GradientBackground>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
 
-          {/* ── Top bar ─────────────────────────────── */}
+          {/* Top bar */}
           <Animated.View entering={FadeIn.duration(600)} style={styles.topBar}>
             <View>
               <Text style={styles.appName}>Water Watch</Text>
@@ -120,9 +161,9 @@ export default function HomeScreen() {
             </View>
           </Animated.View>
 
-          {/* ── Live alert banner ───────────────────── */}
+          {/* Live alert banner */}
           <Animated.View entering={FadeInDown.duration(500).delay(100)}>
-            <Pressable onPress={() => router.push('/monitoring')} style={({ pressed }) => pressed && { opacity: 0.85 }}>
+            <Pressable onPress={() => router.push("/monitoring")} style={({ pressed }) => pressed && { opacity: 0.85 }}>
               <LinearGradient
                 colors={[riskColor + "33", riskColor + "11"]}
                 start={{ x: 0, y: 0 }}
@@ -134,21 +175,20 @@ export default function HomeScreen() {
                   {riskLabel === "Low" ? "Conditions Normal" :
                     riskLabel === "Moderate" ? "Moderate salinity detected" :
                     riskLabel === "High" ? "High saline intrusion risk" :
-                    "CRITICAL — Action required"}
+                    riskLabel === "Critical" ? "CRITICAL — Action required" :
+                    "Waiting for sensor data"}
                 </Text>
                 <Ionicons name="chevron-forward" size={14} color={riskColor} style={{ marginLeft: "auto" }} />
               </LinearGradient>
             </Pressable>
           </Animated.View>
 
-          {/* ── Hero risk card ─────────────────────── */}
+          {/* Hero risk card */}
           <Animated.View entering={FadeInDown.duration(600).delay(180)} style={styles.heroCard}>
             <GlassCard highlight style={styles.heroCardInner}>
-              {/* Background glow blob */}
               <View style={[styles.glowBlob, { backgroundColor: riskColor + "18" }]} />
 
               <View style={styles.heroContent}>
-                {/* Left: gauge */}
                 <AnimatedGauge
                   value={riskProbability}
                   color={riskColor}
@@ -158,27 +198,38 @@ export default function HomeScreen() {
                   strokeWidth={10}
                 />
 
-                {/* Right: details */}
                 <View style={styles.heroDeets}>
                   <View style={[styles.riskBadge, { backgroundColor: riskColor + "22", borderColor: riskColor + "55" }]}>
                     <View style={[styles.riskBadgeDot, { backgroundColor: riskColor }]} />
                     <Text style={[styles.riskBadgeText, { color: riskColor }]}>{riskLabel} Risk</Text>
                   </View>
 
-                  <Text style={styles.heroStation}>Station ST-001</Text>
-                  <Text style={styles.heroStationName}>Vembanad Lake Inlet</Text>
+                  <Text style={styles.heroStation}>
+                    {currentStation ? currentStation.name : "No Station"}
+                  </Text>
+                  <Text style={styles.heroStationName}>
+                    {currentSensorId
+                      ? sensors[0]?.name
+                      : "No sensor registered"}
+                  </Text>
 
                   <View style={styles.heroStatRow}>
                     <Ionicons name="water-outline" size={13} color={Palette.accentCyan} />
-                    <Text style={styles.heroStatText}>EC {readings?.ec} µS/cm</Text>
+                    <Text style={styles.heroStatText}>
+                      EC {readings?.ec != null ? readings.ec : "—"} µS/cm
+                    </Text>
                   </View>
                   <View style={styles.heroStatRow}>
                     <MaterialCommunityIcons name="wave" size={13} color={Palette.accentBlue} />
-                    <Text style={styles.heroStatText}>Level {readings?.water_level}m</Text>
+                    <Text style={styles.heroStatText}>
+                      Level {readings?.water_level != null ? readings.water_level : "—"}m
+                    </Text>
                   </View>
                   <View style={styles.heroStatRow}>
                     <Ionicons name="time-outline" size={13} color={Palette.textTertiary} />
-                    <Text style={styles.heroStatText}>{prediction?.prediction_horizon} forecast</Text>
+                    <Text style={styles.heroStatText}>
+                      {prediction?.prediction_horizon ?? "—"} forecast
+                    </Text>
                   </View>
                 </View>
               </View>
@@ -188,14 +239,19 @@ export default function HomeScreen() {
                 <Text style={styles.stationRowLabel}>All Stations</Text>
                 <View style={styles.stationDots}>
                   {stations.map((s) => (
-                    <StationDot key={s.id} station={s} riskLevel={predictions.find((p) => p.station_id === s.id)?.risk_level} active={s.id === currentStationId} />
+                    <StationDot
+                      key={s.id}
+                      station={s}
+                      riskLevel={s.id === currentStationId ? prediction?.risk_level : undefined}
+                      active={s.id === currentStationId}
+                    />
                   ))}
                 </View>
               </View>
             </GlassCard>
           </Animated.View>
 
-          {/* ── Section: Live Readings ──────────────── */}
+          {/* Live Readings */}
           <Animated.View entering={FadeInLeft.duration(500).delay(280)} style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
               <View style={styles.sectionDot} />
@@ -207,7 +263,7 @@ export default function HomeScreen() {
             </View>
           </Animated.View>
 
-          {/* ── 2×2 metric tile grid ───────────────── */}
+          {/* Metric tiles */}
           <View style={styles.metricGrid}>
             <MetricTile
               icon={<MaterialCommunityIcons name="lightning-bolt" size={18} color={Palette.accentCyan} />}
@@ -243,7 +299,7 @@ export default function HomeScreen() {
             />
           </View>
 
-          {/* ── Water level bar ────────────────────── */}
+          {/* Water level bar */}
           <Animated.View entering={FadeInDown.duration(500).delay(540)}>
             <GlassCard style={styles.levelCard}>
               <View style={styles.levelHeader}>
@@ -251,14 +307,19 @@ export default function HomeScreen() {
                   <Ionicons name="water" size={16} color={Palette.accentBlue} />
                   <Text style={styles.levelTitle}>Water Level</Text>
                 </View>
-                <Text style={styles.levelValue}>{readings?.water_level ?? "—"}m</Text>
+                <Text style={styles.levelValue}>
+                  {readings?.water_level ?? "—"}m
+                </Text>
               </View>
               <View style={styles.levelTrack}>
                 <LinearGradient
                   colors={[Palette.accentBlue, Palette.accentCyan]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
-                  style={[styles.levelFill, { width: `${((readings?.water_level ?? 0) / 5) * 100}%` }]}
+                  style={[
+                    styles.levelFill,
+                    { width: `${Math.max(0, Math.min(100, ((readings?.water_level ?? 0) / 5) * 100))}%` },
+                  ]}
                 />
               </View>
               <View style={styles.levelScale}>
@@ -269,27 +330,27 @@ export default function HomeScreen() {
             </GlassCard>
           </Animated.View>
 
-          {/* ── Quick actions ─────────────────────── */}
+          {/* Quick actions */}
           <Animated.View entering={FadeInDown.duration(500).delay(600)} style={styles.actionsRow}>
-            <Pressable onPress={() => router.push('/monitoring')} style={({ pressed }) => [styles.actionCardPressable, pressed && { opacity: 0.75 }]}>
+            <Pressable onPress={() => router.push("/monitoring")} style={({ pressed }) => [styles.actionCardPressable, pressed && { opacity: 0.75 }]}>
               <GlassCard style={styles.actionCard}>
                 <Ionicons name="cellular" size={22} color={Palette.accentPurple} />
                 <Text style={styles.actionLabel}>Monitoring</Text>
               </GlassCard>
             </Pressable>
-            <Pressable onPress={() => router.push('/complaints')} style={({ pressed }) => [styles.actionCardPressable, pressed && { opacity: 0.75 }]}>
+            <Pressable onPress={() => router.push("/complaints")} style={({ pressed }) => [styles.actionCardPressable, pressed && { opacity: 0.75 }]}>
               <GlassCard style={styles.actionCard}>
                 <Ionicons name="alert-circle-outline" size={22} color={Palette.accentOrange} />
                 <Text style={styles.actionLabel}>Report</Text>
               </GlassCard>
             </Pressable>
-            <Pressable onPress={() => Alert.alert('Share', 'Sharing functionality coming soon.')} style={({ pressed }) => [styles.actionCardPressable, pressed && { opacity: 0.75 }]}>
+            <Pressable onPress={() => Alert.alert("Share", "Sharing functionality coming soon.")} style={({ pressed }) => [styles.actionCardPressable, pressed && { opacity: 0.75 }]}>
               <GlassCard style={styles.actionCard}>
                 <Ionicons name="share-social-outline" size={22} color={Palette.accentCyan} />
                 <Text style={styles.actionLabel}>Share</Text>
               </GlassCard>
             </Pressable>
-            <Pressable onPress={() => Alert.alert('Alerts', 'Push notification preferences coming soon.')} style={({ pressed }) => [styles.actionCardPressable, pressed && { opacity: 0.75 }]}>
+            <Pressable onPress={() => Alert.alert("Alerts", "Push notification preferences coming soon.")} style={({ pressed }) => [styles.actionCardPressable, pressed && { opacity: 0.75 }]}>
               <GlassCard style={styles.actionCard}>
                 <Ionicons name="notifications-outline" size={22} color={Palette.accentGreen} />
                 <Text style={styles.actionLabel}>Alerts</Text>

@@ -1,3 +1,5 @@
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useState } from "react";
 import {
   Pressable,
@@ -6,16 +8,25 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeInDown, FadeInLeft } from "react-native-reanimated";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { GlassCard } from "@/components/ui/glass-card";
 import { GradientBackground } from "@/components/ui/gradient-background";
 import { Palette, getRiskColor, type AppPalette } from "@/constants/theme";
 import { useAppTheme } from "@/context/theme-context";
-import { useStations, useLatestReadings, useLatestPredictions, type Station, type SensorReading, type Prediction } from "@/hooks/useSupabaseData";
+import {
+  useLatestPredictions,
+  useLatestReadings,
+  useStations,
+  type Prediction,
+  type Sensor,
+  type SensorReading,
+  type Station,
+} from "@/hooks/useSupabaseData";
+
+import SensorMap from "@/components/ui/SensorMap";
+import { supabase } from "@/lib/supabase";
 
 type MetricRowProps = {
   icon: React.ReactNode;
@@ -181,89 +192,219 @@ function StationCard({ station, readings, prediction, index, expanded, onToggle 
   );
 }
 
+
 export default function MonitoringScreen() {
   const { palette } = useAppTheme();
   const styles = React.useMemo(() => getStyles(palette), [palette]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const { stations } = useStations();
-  const stationIds = React.useMemo(() => stations.map((s) => s.id), [stations]);
-  const { readings: readingsMap } = useLatestReadings(stationIds);
-  const { predictions } = useLatestPredictions(stationIds);
+
+  // Fetch sensors belonging to every station
+  const stationIds = React.useMemo(
+    () => stations.map((station) => station.id),
+    [stations]
+  );
+
+  const [sensorsByStation, setSensorsByStation] = useState<
+    Record<string, Sensor[]>
+  >({});
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    async function fetchSensors() {
+      if (stationIds.length === 0) {
+        setSensorsByStation({});
+        return;
+      }
+
+      const results = await Promise.all(
+        stationIds.map(async (stationId) => {
+          const { data, error } = await supabase
+            .from("sensors")
+            .select("*")
+            .eq("station_id", stationId);
+
+          if (error) {
+            console.error("Sensor fetch error:", error.message);
+            return [stationId, []] as const;
+          }
+
+          return [stationId, data ?? []] as const;
+        })
+      );
+
+      if (!cancelled) {
+        setSensorsByStation(Object.fromEntries(results));
+      }
+    }
+
+    fetchSensors();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [stationIds.join(",")]);
+
+  const allSensors = React.useMemo(
+    () => Object.values(sensorsByStation).flat(),
+    [sensorsByStation]
+  );
+
+  const sensorIds = React.useMemo(
+    () => allSensors.map((sensor) => sensor.id),
+    [allSensors]
+  );
+
+  // Fetch readings and predictions using sensor IDs
+  const { readings: readingsMap } = useLatestReadings(sensorIds);
+  const { predictions } = useLatestPredictions(sensorIds);
 
   const totalStations = stations.length;
-  const highRisk = predictions.filter((p) => p.risk_level === "High" || p.risk_level === "Critical").length;
+
+  const stationRisks = stations.map((station) => {
+    const stationSensors = sensorsByStation[station.id] ?? [];
+
+    return stationSensors
+      .map((sensor) => predictions[sensor.id])
+      .filter((prediction): prediction is Prediction => prediction != null);
+  });
+
+  const highRisk = stationRisks.filter((riskList) =>
+    riskList.some(
+      (prediction) =>
+        prediction.risk_level === "High" ||
+        prediction.risk_level === "Critical"
+    )
+  ).length;
+
   const normal = totalStations - highRisk;
 
   return (
     <GradientBackground>
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-
-          {/* ── Header ─────────────────────────────── */}
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Header */}
           <Animated.View entering={FadeIn.duration(600)} style={styles.header}>
             <View>
               <Text style={styles.headerTitle}>Live Monitoring</Text>
-              <Text style={styles.headerSub}>Real-time saline intrusion data</Text>
+              <Text style={styles.headerSub}>
+                Real-time saline intrusion data
+              </Text>
             </View>
-            <View style={[styles.liveBadge]}>
+            <View style={styles.liveBadge}>
               <View style={styles.liveDot} />
               <Text style={styles.liveText}>LIVE</Text>
             </View>
           </Animated.View>
 
-          {/* ── Summary stat row ───────────────────── */}
-          <Animated.View entering={FadeInLeft.duration(500).delay(100)} style={styles.statRow}>
+          {/* Summary stat row */}
+          <Animated.View
+            entering={FadeInLeft.duration(500).delay(100)}
+            style={styles.statRow}
+          >
             <GlassCard style={styles.statCard}>
               <Ionicons name="cellular" size={18} color={Palette.accentBlue} />
               <Text style={styles.statNum}>{totalStations}</Text>
               <Text style={styles.statLabel}>Stations</Text>
             </GlassCard>
+
             <GlassCard style={styles.statCard}>
-              <Ionicons name="checkmark-circle-outline" size={18} color={Palette.accentGreen} />
+              <Ionicons
+                name="checkmark-circle-outline"
+                size={18}
+                color={Palette.accentGreen}
+              />
               <Text style={styles.statNum}>{normal}</Text>
               <Text style={styles.statLabel}>Normal</Text>
             </GlassCard>
+
             <GlassCard style={styles.statCard}>
-              <Ionicons name="warning-outline" size={18} color={Palette.accentOrange} />
+              <Ionicons
+                name="warning-outline"
+                size={18}
+                color={Palette.accentOrange}
+              />
               <Text style={styles.statNum}>{highRisk}</Text>
               <Text style={styles.statLabel}>Elevated</Text>
             </GlassCard>
+
             <GlassCard style={styles.statCard}>
-              <MaterialCommunityIcons name="update" size={18} color={Palette.accentPurple} />
+              <MaterialCommunityIcons
+                name="update"
+                size={18}
+                color={Palette.accentPurple}
+              />
               <Text style={styles.statNum}>5m</Text>
               <Text style={styles.statLabel}>Update</Text>
             </GlassCard>
           </Animated.View>
 
-          {/* ── Section label ─────────────────────── */}
-          <Animated.View entering={FadeInLeft.duration(400).delay(160)} style={styles.sectionRow}>
+
+          {/* Sensor Location Map */}
+          <Animated.View entering={FadeInDown.duration(500).delay(140)}>
+            <GlassCard style={{ padding: 12, gap: 10 }}>
+              <View>
+                <Text style={styles.sectionTitle}>Sensor Locations</Text>
+                <Text style={styles.headerSub}>
+                  {allSensors.length} sensors registered
+                </Text>
+              </View>
+
+              <SensorMap sensors={allSensors} />
+            </GlassCard>
+          </Animated.View>
+
+
+          {/* Section label */}
+          <Animated.View
+            entering={FadeInLeft.duration(400).delay(160)}
+            style={styles.sectionRow}
+          >
             <View style={styles.sectionAccent} />
             <Text style={styles.sectionTitle}>Station Reports</Text>
           </Animated.View>
 
-          {/* ── Station cards ─────────────────────── */}
+          {/* Station cards */}
           {stations.map((station, idx) => {
-            const r = readingsMap[station.id];
-            if (!r) return null;
+            const stationSensors = sensorsByStation[station.id] ?? [];
+
+            // Use the first sensor for the existing station card
+            const sensor = stationSensors[0];
+
+            if (!sensor) return null;
+
+            const reading = readingsMap[sensor.id];
+            if (!reading) return null;
+
+            const prediction = predictions[sensor.id];
+
             return (
-            <StationCard
-              key={station.id}
-              station={station}
-              readings={r}
-              prediction={predictions.find((p) => p.station_id === station.id)}
-              index={idx}
-              expanded={expandedId === station.id}
-              onToggle={() => setExpandedId(expandedId === station.id ? null : station.id)}
-            />
+              <StationCard
+                key={station.id}
+                station={station}
+                readings={reading}
+                prediction={prediction}
+                index={idx}
+                expanded={expandedId === station.id}
+                onToggle={() =>
+                  setExpandedId(
+                    expandedId === station.id ? null : station.id
+                  )
+                }
+              />
             );
           })}
-
         </ScrollView>
       </SafeAreaView>
     </GradientBackground>
   );
 }
+
 
 const getStyles = (themePalette: AppPalette) => StyleSheet.create({
   safeArea: { flex: 1 },
