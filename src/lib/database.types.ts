@@ -1,3 +1,4 @@
+
 export type Json =
   | string
   | number
@@ -35,6 +36,7 @@ export type Database = {
         };
         Relationships: [];
       };
+
       stations: {
         Row: {
           id: string;
@@ -60,10 +62,40 @@ export type Database = {
         };
         Relationships: [];
       };
-      sensor_readings: {
+
+      sensors: {
         Row: {
           id: string;
           station_id: string;
+          name: string;
+          category: "Home" | "Agriculture" | "Commercial";
+          lat: number;
+          lng: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          station_id: string;
+          name: string;
+          category: "Home" | "Agriculture" | "Commercial";
+          lat: number;
+          lng: number;
+          created_at?: string;
+        };
+        Update: {
+          station_id?: string;
+          name?: string;
+          category?: "Home" | "Agriculture" | "Commercial";
+          lat?: number;
+          lng?: number;
+        };
+        Relationships: [];
+      };
+
+      sensor_readings: {
+        Row: {
+          id: string;
+          sensor_id: string;
           ec: number;
           tds: number;
           ph: number;
@@ -73,7 +105,7 @@ export type Database = {
         };
         Insert: {
           id?: string;
-          station_id: string;
+          sensor_id: string;
           ec: number;
           tds: number;
           ph: number;
@@ -82,7 +114,7 @@ export type Database = {
           recorded_at?: string;
         };
         Update: {
-          station_id?: string;
+          sensor_id?: string;
           ec?: number;
           tds?: number;
           ph?: number;
@@ -92,10 +124,11 @@ export type Database = {
         };
         Relationships: [];
       };
+
       predictions: {
         Row: {
           id: string;
-          station_id: string;
+          sensor_id: string;
           risk_probability: number;
           risk_level: "Low" | "Moderate" | "High" | "Critical";
           prediction_horizon: string;
@@ -103,20 +136,21 @@ export type Database = {
         };
         Insert: {
           id?: string;
-          station_id: string;
+          sensor_id: string;
           risk_probability: number;
           risk_level: "Low" | "Moderate" | "High" | "Critical";
           prediction_horizon: string;
           created_at?: string;
         };
         Update: {
-          station_id?: string;
+          sensor_id?: string;
           risk_probability?: number;
           risk_level?: "Low" | "Moderate" | "High" | "Critical";
           prediction_horizon?: string;
         };
         Relationships: [];
       };
+
       complaints: {
         Row: {
           id: string;
@@ -151,12 +185,15 @@ export type Database = {
         Relationships: [];
       };
     };
+
     Views: {
       [_ in never]: never;
     };
+
     Functions: {
       [_ in never]: never;
     };
+
     Enums: {
       complaint_status: "Submitted" | "Under Investigation" | "Action Taken" | "Resolved";
       risk_level: "Low" | "Moderate" | "High" | "Critical";
