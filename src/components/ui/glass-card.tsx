@@ -1,8 +1,9 @@
+// Solid-surface card — replaces the old glass/translucent GlassCard.
 import { PropsWithChildren } from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 
-import { BorderRadius } from '@/constants/theme';
 import { useAppTheme } from '@/context/theme-context';
+import { Radius } from '@/theme/tokens';
 
 type Props = PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
@@ -10,16 +11,15 @@ type Props = PropsWithChildren<{
 }>;
 
 export function GlassCard({ children, style, highlight }: Props) {
-  const { palette } = useAppTheme();
+  const { tokens } = useAppTheme();
 
   return (
     <View
       style={[
         styles.card,
-        { backgroundColor: palette.bgCard, borderColor: palette.bgCardBorder },
-        highlight && {
-          borderColor: palette.accentPurple + '40',
-          backgroundColor: palette.bgElevated,
+        {
+          backgroundColor: tokens.bgSurface,
+          borderColor: highlight ? tokens.borderStrong : tokens.borderDefault,
         },
         style,
       ]}>
@@ -30,7 +30,7 @@ export function GlassCard({ children, style, highlight }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: BorderRadius.md,
+    borderRadius: Radius.lg,
     borderWidth: 1,
     padding: 16,
     overflow: 'hidden',

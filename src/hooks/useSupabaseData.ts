@@ -53,13 +53,15 @@ export function useSensors(stationId: string | null) {
 
   useEffect(() => {
     if (!stationId) {
-      setSensors([]);
-      setLoading(false);
+      queueMicrotask(() => {
+        setSensors([]);
+        setLoading(false);
+      });
       return;
     }
 
     let cancelled = false;
-    setLoading(true);
+    queueMicrotask(() => setLoading(true));
 
     supabase
       .from("sensors")
@@ -98,15 +100,14 @@ export function useLatestReadings(sensorIds: string[]) {
     const ids = key ? key.split(",") : [];
 
     if (ids.length === 0) {
-      setReadings({});
-      setLoading(false);
+      queueMicrotask(() => { setReadings({}); setLoading(false); });
       return;
     }
 
     let cancelled = false;
     const sensorSet = new Set(ids);
 
-    setLoading(true);
+    queueMicrotask(() => setLoading(true));
 
     Promise.all(
       ids.map((id) =>
@@ -203,15 +204,14 @@ export function useLatestPredictions(sensorIds: string[]) {
     const ids = key ? key.split(",") : [];
 
     if (ids.length === 0) {
-      setPredictions({});
-      setLoading(false);
+      queueMicrotask(() => { setPredictions({}); setLoading(false); });
       return;
     }
 
     let cancelled = false;
     const sensorSet = new Set(ids);
 
-    setLoading(true);
+    queueMicrotask(() => setLoading(true));
 
     Promise.all(
       ids.map((id) =>
@@ -336,6 +336,7 @@ export async function submitComplaint(fields: {
   category: string;
   description: string;
   location: string;
+  photoUrl?: string | null;
 }) {
   const {
     data: { user },
@@ -348,6 +349,7 @@ export async function submitComplaint(fields: {
     category: fields.category,
     description: fields.description,
     location: fields.location,
+    photo_url: fields.photoUrl ?? null,
   });
 
   if (error) throw error;

@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import React, { useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -10,370 +12,646 @@ import {
   Text,
   TextInput,
   View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import Animated, { FadeIn, FadeInDown, FadeInLeft } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+} from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { GlassCard } from "@/components/ui/glass-card";
-import { GradientBackground } from "@/components/ui/gradient-background";
-import { Palette , type AppPalette } from "@/constants/theme";
-import { useAppTheme } from "@/context/theme-context";
-import { useComplaints, submitComplaint, type Complaint } from "@/hooks/useSupabaseData";
+import { FilterChip } from '@/components/ui/filter-chip';
+import { LifecycleStepper, type LifecycleStatus } from '@/components/ui/lifecycle-stepper';
+import { SurfaceCard } from '@/components/ui/surface-card';
+import { useAppTheme } from '@/context/theme-context';
+import { hapticError, hapticSuccess } from '@/lib/haptics';
+import { pickComplaintPhoto, uploadComplaintPhoto } from '@/lib/photo-upload';
+import { supabase } from '@/lib/supabase';
+import { useCurrentLocation, formatCoords } from '@/hooks/use-location';
+import { useComplaints, submitComplaint, type Complaint } from '@/hooks/useSupabaseData';
+import { Radius, Space, Type } from '@/theme/tokens';
 
-type ComplaintStatus = "Submitted" | "Under Investigation" | "Action Taken" | "Resolved";
+// â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-const STATUS_CONFIG: Record<ComplaintStatus, { color: string; icon: keyof typeof Ionicons.glyphMap; label: string }> = {
-  Submitted: { color: Palette.accentBlue, icon: "paper-plane-outline", label: "Submitted" },
-  "Under Investigation": { color: Palette.accentOrange, icon: "search-outline", label: "Investigating" },
-  "Action Taken": { color: Palette.accentPurple, icon: "build-outline", label: "Action Taken" },
-  Resolved: { color: Palette.accentGreen, icon: "checkmark-circle-outline", label: "Resolved" },
+const CATEGORIES = ['Saline Intrusion', 'Water Quality', 'Infrastructure', 'Flooding'] as const;
+type Category = (typeof CATEGORIES)[number];
+
+const CATEGORY_ICON: Record<Category, keyof typeof Ionicons.glyphMap> = {
+  'Saline Intrusion': 'water-outline',
+  'Water Quality': 'flask-outline',
+  Infrastructure: 'construct-outline',
+  Flooding: 'rainy-outline',
 };
 
-const CATEGORY_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
-  "Saline Intrusion": "water-outline",
-  "Water Quality": "flask-outline",
-  "Infrastructure": "construct-outline",
-  "Flooding": "rainy-outline",
-};
+type FilterTab = LifecycleStatus | 'All';
+const FILTER_TABS: FilterTab[] = ['All', 'Submitted', 'Under Investigation', 'Action Taken', 'Resolved'];
 
-function formatDate(dateStr: string) {
-  const d = new Date(dateStr);
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+function relativeTime(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60_000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
 }
 
-type ComplaintCardProps = {
-  complaint: Complaint;
-  index: number;
-  isLast: boolean;
-};
+// UUID â†’ short ticket ID, e.g. "#GR-A3B2"
+function ticketId(id: string): string {
+  return '#GR-' + id.replace(/-/g, '').slice(0, 4).toUpperCase();
+}
 
-function ComplaintCard({ complaint, index, isLast }: ComplaintCardProps) {
-  const { palette } = useAppTheme();
-  const styles = React.useMemo(() => getStyles(palette), [palette]);
-  const cfg = STATUS_CONFIG[complaint.status];
-  const catIcon = CATEGORY_ICON[complaint.category] ?? "document-outline";
+// â”€â”€â”€ Grievance card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+function GrievanceCard({ complaint, index }: { complaint: Complaint; index: number }) {
+  const { tokens } = useAppTheme();
+  const catIcon = CATEGORY_ICON[complaint.category as Category] ?? 'document-outline';
+
+  const statusColor =
+    complaint.status === 'Submitted'
+      ? tokens.statusSubmitted
+      : complaint.status === 'Under Investigation'
+        ? tokens.statusInvestigating
+        : complaint.status === 'Action Taken'
+          ? tokens.statusActionTaken
+          : tokens.statusResolved;
 
   return (
-    <Animated.View entering={FadeInDown.duration(500).delay(240 + index * 100)} style={styles.cardWrap}>
-      {/* Timeline connector line */}
-      {!isLast && <View style={[styles.timelineLine, { backgroundColor: cfg.color + "30" }]} />}
-      {/* Timeline dot */}
-      <View style={[styles.timelineDot, { backgroundColor: cfg.color, shadowColor: cfg.color }]} />
-
-      <GlassCard style={styles.complaintCard}>
-        {/* Top accent strip */}
-        <LinearGradient
-          colors={[cfg.color + "30", "transparent"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.cardAccentStrip}
-        />
-
+    <Animated.View entering={FadeInDown.duration(400).delay(index * 60)}>
+      <SurfaceCard style={styles.card} padding="sm">
         {/* Header row */}
         <View style={styles.cardHeader}>
-          <View style={[styles.categoryIconWrap, { backgroundColor: cfg.color + "20" }]}>
-            <Ionicons name={catIcon} size={16} color={cfg.color} />
+          <View style={[styles.catIconBox, { backgroundColor: statusColor + '18', borderColor: statusColor + '33' }]}>
+            <Ionicons name={catIcon} size={16} color={statusColor} />
           </View>
-          <View style={styles.cardTitleBlock}>
-            <Text style={styles.cardCategory}>{complaint.category}</Text>
-            <Text style={styles.cardId}>#{complaint.id}</Text>
+
+          <View style={styles.cardMeta}>
+            <Text style={[styles.cardCategory, { color: tokens.textPrimary }]} numberOfLines={1}>
+              {complaint.category}
+            </Text>
+            <View style={styles.cardSubRow}>
+              <Ionicons name="location-outline" size={11} color={tokens.textMuted} />
+              <Text style={[styles.cardSubText, { color: tokens.textMuted }]} numberOfLines={1}>
+                {complaint.location}
+              </Text>
+            </View>
           </View>
-          <View style={[styles.statusPill, { backgroundColor: cfg.color + "22", borderColor: cfg.color + "50" }]}>
-            <Ionicons name={cfg.icon} size={10} color={cfg.color} />
-            <Text style={[styles.statusText, { color: cfg.color }]}>{cfg.label}</Text>
+
+          <View style={styles.cardRight}>
+            <Text style={[styles.ticketId, { color: tokens.textMuted, fontVariant: ['tabular-nums'] }]}>
+              {ticketId(complaint.id)}
+            </Text>
+            <Text style={[styles.timestamp, { color: tokens.textMuted, fontVariant: ['tabular-nums'] }]}>
+              {relativeTime(complaint.created_at)}
+            </Text>
           </View>
         </View>
 
         {/* Description */}
-        <Text style={styles.cardDesc} numberOfLines={2}>{complaint.description}</Text>
+        <Text style={[styles.cardDesc, { color: tokens.textSecondary }]} numberOfLines={2}>
+          {complaint.description}
+        </Text>
 
-        {/* Footer */}
-        <View style={styles.cardFooter}>
-          <View style={styles.cardFooterLeft}>
-            <Ionicons name="location-outline" size={11} color={palette.textTertiary} />
-            <Text style={styles.cardLocation}>{complaint.location}</Text>
-          </View>
-          <View style={styles.cardFooterRight}>
-            <Ionicons name="calendar-outline" size={11} color={palette.textTertiary} />
-            <Text style={styles.cardDate}>{formatDate(complaint.created_at)}</Text>
-          </View>
+        {/* 4-step lifecycle stepper */}
+        <View style={styles.stepperWrap}>
+          <LifecycleStepper currentStatus={complaint.status as LifecycleStatus} />
         </View>
-      </GlassCard>
+      </SurfaceCard>
     </Animated.View>
   );
 }
 
-type TabId = ComplaintStatus | "All";
-const TABS: TabId[] = ["All", "Submitted", "Under Investigation", "Action Taken", "Resolved"];
+// â”€â”€â”€ Submission form sheet â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-export default function ComplaintsScreen() {
-  const { palette } = useAppTheme();
-  const styles = React.useMemo(() => getStyles(palette), [palette]);
-  const [activeTab, setActiveTab] = useState<TabId>("All");
-  const [showModal, setShowModal] = useState(false);
-  const [formCategory, setFormCategory] = useState('Saline Intrusion');
-  const [formDescription, setFormDescription] = useState('');
-  const [formLocation, setFormLocation] = useState('');
+type FormSheetProps = {
+  visible: boolean;
+  onClose: () => void;
+  onSubmitted: () => void;
+};
+
+function SubmissionSheet({ visible, onClose, onSubmitted }: FormSheetProps) {
+  const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { coords, status: gpsStatus, retry: retryGps } = useCurrentLocation();
+
+  const [category, setCategory] = useState<Category>('Saline Intrusion');
+  const [description, setDescription] = useState('');
+  const [location, setLocation] = useState('');
+  const [focused, setFocused] = useState<'desc' | 'loc' | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [descError, setDescError] = useState('');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
 
-  const { complaints, refresh } = useComplaints();
+  function reset() {
+    setDescription('');
+    setLocation('');
+    setDescError('');
+    setFocused(null);
+    setSubmitting(false);
+    setPhotoUri(null);
+  }
 
-  const counts = TABS.reduce((acc, t) => {
-    acc[t] = t === "All" ? complaints.length : complaints.filter((c) => c.status === t).length;
-    return acc;
-  }, {} as Record<TabId, number>);
+  async function handlePickPhoto() {
+    const uri = await pickComplaintPhoto();
+    if (uri) setPhotoUri(uri);
+  }
 
-  const filtered = activeTab === "All" ? complaints : complaints.filter((c) => c.status === activeTab);
+  async function handleSubmit() {
+    if (!description.trim()) {
+      setDescError('Please describe the issue.');
+      hapticError();
+      return;
+    }
+    setDescError('');
+    setSubmitting(true);
+    try {
+      let photoUrl: string | null = null;
+      if (photoUri) {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (user) photoUrl = await uploadComplaintPhoto(photoUri, user.id);
+      }
+      await submitComplaint({
+        category,
+        description: description.trim(),
+        location: location.trim() || (coords ? formatCoords(coords) : 'Not specified'),
+        photoUrl,
+      });
+      hapticSuccess();
+      reset();
+      onSubmitted();
+      onClose();
+    } catch (e: unknown) {
+      hapticError();
+      const msg = e instanceof Error ? e.message : 'Failed to submit. Please try again.';
+      Alert.alert('Submission failed', msg);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const inputBorder = (field: 'desc' | 'loc') =>
+    focused === field ? tokens.borderStrong : tokens.borderDefault;
 
   return (
-    <GradientBackground>
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.sheetOverlay}
+      >
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: tokens.bgSurface,
+              borderTopColor: tokens.borderDefault,
+              paddingBottom: insets.bottom + Space.xl,
+            },
+          ]}
+        >
+          {/* Handle */}
+          <View style={[styles.sheetHandle, { backgroundColor: tokens.borderStrong }]} />
 
-          {/* ── Header ─────────────────────────────── */}
-          <Animated.View entering={FadeIn.duration(600)} style={styles.header}>
-            <View>
-              <Text style={styles.headerTitle}>Complaints</Text>
-              <Text style={styles.headerSub}>Track your field reports</Text>
-            </View>
-            {/* New complaint CTA */}
-            <Pressable style={({ pressed }) => [pressed && { opacity: 0.8 }]} onPress={() => setShowModal(true)}>
-              <LinearGradient
-                colors={[Palette.accentPurple, Palette.accentBlue]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.newBtn}
-              >
-                <Ionicons name="add" size={18} color="#fff" />
-                <Text style={styles.newBtnText}>Report</Text>
-              </LinearGradient>
-            </Pressable>
-          </Animated.View>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.sheetScroll}
+          >
+          <Text style={[styles.sheetTitle, { color: tokens.textPrimary }]}>Report a Water Issue</Text>
+          <Text style={[styles.sheetSubtitle, { color: tokens.textSecondary }]}>
+            Your report is sent to Cherthala Panchayat water authority.
+          </Text>
 
-          {/* ── Status summary tiles ───────────────── */}
-          <Animated.View entering={FadeInLeft.duration(500).delay(100)} style={styles.summaryRow}>
-            {(["Submitted", "Under Investigation", "Action Taken", "Resolved"] as ComplaintStatus[]).map((s) => {
-              const cfg = STATUS_CONFIG[s];
-              return (
-                <GlassCard key={s} style={styles.summaryCard}>
-                  <Ionicons name={cfg.icon} size={16} color={cfg.color} />
-                  <Text style={[styles.summaryNum, { color: cfg.color }]}>{counts[s]}</Text>
-                  <Text style={styles.summaryLabel}>{cfg.label.split(" ")[0]}</Text>
-                </GlassCard>
-              );
-            })}
-          </Animated.View>
+          {/* Category picker */}
+          <Text style={[styles.fieldLabel, { color: tokens.textSecondary }]}>Category</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryScroll}
+          >
+            {CATEGORIES.map((cat) => (
+              <FilterChip
+                key={cat}
+                label={cat}
+                active={category === cat}
+                activeColor={tokens.brandPrimary}
+                onPress={() => setCategory(cat)}
+              />
+            ))}
+          </ScrollView>
 
-          {/* ── Filter tabs ────────────────────────── */}
-          <Animated.View entering={FadeInLeft.duration(400).delay(160)}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
-              {TABS.map((tab) => {
-                const active = activeTab === tab;
-                const cfg = tab !== "All" ? STATUS_CONFIG[tab as ComplaintStatus] : null;
-                return (
-                  <Pressable
-                    key={tab}
-                    style={[
-                      styles.filterTab,
-                      active && { backgroundColor: (cfg?.color ?? Palette.accentPurple) + "28", borderColor: (cfg?.color ?? Palette.accentPurple) + "60" },
-                    ]}
-                    onPress={() => setActiveTab(tab)}
-                  >
-                    {cfg && <Ionicons name={cfg.icon} size={11} color={active ? cfg.color : Palette.textTertiary} />}
-                    <Text style={[styles.filterTabText, active && { color: cfg?.color ?? Palette.accentPurple }]}>
-                      {tab === "All" ? "All" : cfg!.label}
-                    </Text>
-                    {counts[tab] > 0 && (
-                      <View style={[styles.filterBadge, { backgroundColor: (cfg?.color ?? Palette.accentPurple) + "33" }]}>
-                        <Text style={[styles.filterBadgeText, { color: cfg?.color ?? Palette.accentPurple }]}>{counts[tab]}</Text>
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </Animated.View>
+          {/* Description */}
+          <Text style={[styles.fieldLabel, { color: tokens.textSecondary }]}>Description</Text>
+          <TextInput
+            style={[
+              styles.textInput,
+              styles.textArea,
+              {
+                backgroundColor: tokens.bgSurfaceSubtle,
+                borderColor: inputBorder('desc'),
+                color: tokens.textPrimary,
+              },
+              descError ? { borderColor: tokens.danger } : null,
+            ]}
+            placeholder="Describe the issue in detailâ€¦"
+            placeholderTextColor={tokens.textMuted}
+            multiline
+            numberOfLines={4}
+            textAlignVertical="top"
+            value={description}
+            onChangeText={(v) => {
+              setDescription(v);
+              if (v.trim()) setDescError('');
+            }}
+            onFocus={() => setFocused('desc')}
+            onBlur={() => setFocused(null)}
+            accessibilityLabel="Issue description"
+          />
+          {descError ? (
+            <Text style={[styles.fieldError, { color: tokens.danger }]}>{descError}</Text>
+          ) : null}
 
-          {/* ── Timeline feed ─────────────────────── */}
-          <View style={styles.timeline}>
-            {filtered.length === 0 ? (
-              <Animated.View entering={FadeIn} style={styles.emptyState}>
-                <Ionicons name="document-outline" size={40} color={palette.textTertiary} />
-                <Text style={styles.emptyText}>No complaints in this category</Text>
-              </Animated.View>
-            ) : (
-              filtered.map((c, i) => (
-                <ComplaintCard key={c.id} complaint={c} index={i} isLast={i === filtered.length - 1} />
-              ))
+          {/* Location */}
+          <Text style={[styles.fieldLabel, { color: tokens.textSecondary }]}>Location / Ward</Text>
+          <TextInput
+            style={[
+              styles.textInput,
+              {
+                backgroundColor: tokens.bgSurfaceSubtle,
+                borderColor: inputBorder('loc'),
+                color: tokens.textPrimary,
+              },
+            ]}
+            placeholder="Your ward, village, or landmarkâ€¦"
+            placeholderTextColor={tokens.textMuted}
+            returnKeyType="done"
+            value={location}
+            onChangeText={setLocation}
+            onFocus={() => setFocused('loc')}
+            onBlur={() => setFocused(null)}
+            accessibilityLabel="Location"
+          />
+
+          {/* GPS readout */}
+          <View style={styles.gpsRow}>
+            <Ionicons
+              name={gpsStatus === 'ready' ? 'navigate' : 'navigate-outline'}
+              size={13}
+              color={gpsStatus === 'ready' ? tokens.brandPrimary : tokens.textMuted}
+            />
+            <Text
+              style={[
+                styles.gpsText,
+                { color: tokens.textMuted, fontVariant: ['tabular-nums'] },
+              ]}
+              numberOfLines={1}
+            >
+              {gpsStatus === 'locating'
+                ? 'Locating…'
+                : coords
+                  ? formatCoords(coords)
+                  : 'GPS unavailable'}
+            </Text>
+            {gpsStatus !== 'ready' && (
+              <Pressable onPress={retryGps} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button" accessibilityLabel="Retry GPS location">
+                <Text style={[styles.gpsRetry, { color: tokens.brandPrimary }]}>Retry</Text>
+              </Pressable>
             )}
           </View>
 
-        </ScrollView>
-      </SafeAreaView>
-
-      <Modal
-        visible={showModal}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setShowModal(false)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalOverlay}
-        >
-          <GlassCard style={styles.modalSheet}>
-            <Text style={styles.modalTitle}>Report an Issue</Text>
-
-            <View>
-              <Text style={styles.modalLabel}>Category</Text>
-              <View style={styles.categoryRow}>
-                {(['Saline Intrusion', 'Water Quality', 'Infrastructure', 'Flooding'] as const).map((cat) => (
-                  <Pressable
-                    key={cat}
-                    onPress={() => setFormCategory(cat)}
-                    style={[styles.categoryPill, formCategory === cat && styles.categoryPillActive]}
-                  >
-                    <Text style={[styles.categoryPillText, formCategory === cat && styles.categoryPillTextActive]}>
-                      {cat}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-
-            <View>
-              <Text style={styles.modalLabel}>Description</Text>
-              <TextInput
-                style={[styles.textInput, { minHeight: 90 }]}
-                placeholder="Describe the issue..."
-                placeholderTextColor={palette.textTertiary}
-                multiline
-                numberOfLines={4}
-                value={formDescription}
-                onChangeText={setFormDescription}
-              />
-            </View>
-
-            <View>
-              <Text style={styles.modalLabel}>Location</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Your location or ward..."
-                placeholderTextColor={palette.textTertiary}
-                value={formLocation}
-                onChangeText={setFormLocation}
-              />
-            </View>
-
-            <View style={styles.modalActions}>
+          {/* Photo attachment */}
+          <Text style={[styles.fieldLabel, { color: tokens.textSecondary }]}>Photo (optional)</Text>
+          {photoUri ? (
+            <View style={styles.photoPreviewWrap}>
+              <Image source={{ uri: photoUri }} style={styles.photoPreview} contentFit="cover" />
               <Pressable
-                style={styles.cancelBtn}
-                onPress={() => {
-                  setShowModal(false);
-                  setFormDescription('');
-                  setFormLocation('');
-                }}
+                style={[styles.photoRemove, { backgroundColor: tokens.bgSurface, borderColor: tokens.borderDefault }]}
+                onPress={() => setPhotoUri(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Remove photo"
               >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={styles.submitBtn}
-                disabled={submitting}
-                onPress={async () => {
-                  if (!formDescription.trim()) {
-                    Alert.alert('Required', 'Please enter a description.');
-                    return;
-                  }
-                  setSubmitting(true);
-                  try {
-                    await submitComplaint({
-                      category: formCategory,
-                      description: formDescription.trim(),
-                      location: formLocation.trim() || 'Not specified',
-                    });
-                    setShowModal(false);
-                    setFormDescription('');
-                    setFormLocation('');
-                    refresh();
-                    Alert.alert('Report Submitted', 'Your complaint has been registered.');
-                  } catch (e: any) {
-                    Alert.alert('Error', e.message ?? 'Failed to submit complaint.');
-                  } finally {
-                    setSubmitting(false);
-                  }
-                }}
-              >
-                <Text style={styles.submitBtnText}>{submitting ? 'Submitting…' : 'Submit'}</Text>
+                <Ionicons name="close" size={14} color={tokens.textPrimary} />
               </Pressable>
             </View>
-          </GlassCard>
-        </KeyboardAvoidingView>
-      </Modal>
-    </GradientBackground>
+          ) : (
+            <Pressable
+              style={[styles.photoAttach, { borderColor: tokens.borderDefault, backgroundColor: tokens.bgSurfaceSubtle }]}
+              onPress={handlePickPhoto}
+              accessibilityRole="button"
+              accessibilityLabel="Attach a photo of the issue"
+            >
+              <Ionicons name="camera-outline" size={20} color={tokens.textSecondary} />
+              <Text style={[styles.photoAttachText, { color: tokens.textSecondary }]}>
+                Attach a photo
+              </Text>
+            </Pressable>
+          )}
+
+          {/* Actions */}
+          <View style={styles.sheetActions}>
+            <Pressable
+              style={[styles.cancelBtn, { borderColor: tokens.borderDefault }]}
+              onPress={() => {
+                reset();
+                onClose();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+            >
+              <Text style={[styles.cancelBtnText, { color: tokens.textSecondary }]}>Cancel</Text>
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.submitBtn,
+                { backgroundColor: tokens.brandPrimary },
+                (submitting) && { opacity: 0.6 },
+              ]}
+              onPress={handleSubmit}
+              disabled={submitting}
+              accessibilityRole="button"
+              accessibilityLabel="Submit report"
+              accessibilityState={{ busy: submitting }}
+            >
+              <Text style={styles.submitBtnText}>{submitting ? 'Submitting…' : 'Submit Report'}</Text>
+            </Pressable>
+          </View>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
-const getStyles = (themePalette: AppPalette) => StyleSheet.create({
-  safeArea: { flex: 1 },
-  scroll: { paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
+// â”€â”€â”€ Main screen â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 },
-  headerTitle: { fontSize: 22, fontWeight: "800", color: themePalette.textPrimary, letterSpacing: -0.5 },
-  headerSub: { fontSize: 12, color: themePalette.textSecondary, marginTop: 2 },
-  newBtn: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20 },
-  newBtnText: { fontSize: 13, fontWeight: "700", color: "#fff" },
+export default function ComplaintsScreen() {
+  const { tokens } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const [activeFilter, setActiveFilter] = useState<FilterTab>('All');
+  const [showSheet, setShowSheet] = useState(false);
 
-  summaryRow: { flexDirection: "row", gap: 10 },
-  summaryCard: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 12, paddingHorizontal: 4 },
-  summaryNum: { fontSize: 20, fontWeight: "800" },
-  summaryLabel: { fontSize: 9, color: themePalette.textTertiary, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.4 },
+  const { complaints, loading, refresh } = useComplaints();
 
-  tabsRow: { flexDirection: "row", gap: 8, paddingRight: 4 },
-  filterTab: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: themePalette.glassBorder, backgroundColor: themePalette.glassBackground },
-  filterTabText: { fontSize: 12, fontWeight: "600", color: themePalette.textTertiary },
-  filterBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8 },
-  filterBadgeText: { fontSize: 10, fontWeight: "700" },
+  const counts = FILTER_TABS.reduce<Record<FilterTab, number>>((acc, t) => {
+    acc[t] = t === 'All' ? complaints.length : complaints.filter((c) => c.status === t).length;
+    return acc;
+  }, {} as Record<FilterTab, number>);
 
-  timeline: { paddingLeft: 20, gap: 12 },
-  cardWrap: { position: "relative" },
-  timelineLine: { position: "absolute", left: -12, top: 26, width: 2, bottom: -14 },
-  timelineDot: { position: "absolute", left: -16, top: 16, width: 8, height: 8, borderRadius: 4, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.8, shadowRadius: 4, elevation: 3 },
+  const filtered =
+    activeFilter === 'All' ? complaints : complaints.filter((c) => c.status === activeFilter);
 
-  complaintCard: { padding: 0, overflow: "hidden" },
-  cardAccentStrip: { height: 3 },
-  cardHeader: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14, paddingBottom: 8 },
-  categoryIconWrap: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  cardTitleBlock: { flex: 1 },
-  cardCategory: { fontSize: 13, fontWeight: "700", color: themePalette.textPrimary },
-  cardId: { fontSize: 10, color: themePalette.textTertiary, marginTop: 1 },
-  statusPill: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, borderWidth: 1 },
-  statusText: { fontSize: 10, fontWeight: "700" },
+  return (
+    <View style={[styles.root, { backgroundColor: tokens.bgCanvas }]}>
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        {/* â”€â”€ Screen header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        <Animated.View entering={FadeIn.duration(400)} style={styles.header}>
+          <View>
+            <Text style={[styles.screenTitle, { color: tokens.textPrimary }]}>Grievances</Text>
+            <Text style={[styles.screenSub, { color: tokens.textSecondary }]}>
+              {complaints.length} report{complaints.length !== 1 ? 's' : ''} Â· Cherthala Taluk
+            </Text>
+          </View>
+        </Animated.View>
 
-  cardDesc: { fontSize: 12, color: themePalette.textSecondary, paddingHorizontal: 14, lineHeight: 17 },
-  cardFooter: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 10, marginTop: 6, borderTopWidth: 1, borderTopColor: themePalette.glassBorder },
-  cardFooterLeft: { flexDirection: "row", alignItems: "center", gap: 4 },
-  cardLocation: { fontSize: 11, color: themePalette.textTertiary },
-  cardFooterRight: { flexDirection: "row", alignItems: "center", gap: 4 },
-  cardDate: { fontSize: 11, color: themePalette.textTertiary },
+        {/* â”€â”€ Filter chips â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        <Animated.View entering={FadeIn.duration(400).delay(60)}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+            decelerationRate="fast"
+          >
+            {FILTER_TABS.map((tab) => (
+              <FilterChip
+                key={tab}
+                label={tab}
+                active={activeFilter === tab}
+                activeColor={tokens.brandPrimary}
+                count={tab !== 'All' ? counts[tab] : counts['All']}
+                onPress={() => setActiveFilter(tab)}
+              />
+            ))}
+          </ScrollView>
+        </Animated.View>
 
-  emptyState: { alignItems: "center", gap: 10, paddingVertical: 40 },
-  emptyText: { fontSize: 14, color: themePalette.textTertiary },
+        {/* Divider */}
+        <View style={[styles.divider, { backgroundColor: tokens.borderDefault }]} />
 
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalSheet: { borderRadius: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40, gap: 16 },
-  modalTitle: { fontSize: 18, fontWeight: '800' as const, color: themePalette.textPrimary },
-  modalLabel: { fontSize: 11, fontWeight: '700' as const, color: themePalette.textSecondary, textTransform: 'uppercase' as const, letterSpacing: 0.5, marginBottom: 8 },
-  categoryRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 },
-  categoryPill: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: themePalette.glassBorder, backgroundColor: themePalette.glassBackground },
-  categoryPillActive: { backgroundColor: Palette.accentPurple + '25', borderColor: Palette.accentPurple },
-  categoryPillText: { fontSize: 12, fontWeight: '600' as const, color: themePalette.textSecondary },
-  categoryPillTextActive: { color: Palette.accentPurple, fontWeight: '700' as const },
-  textInput: { backgroundColor: themePalette.glassBackground, borderWidth: 1, borderColor: themePalette.glassBorder, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, color: themePalette.textPrimary, fontSize: 14, textAlignVertical: 'top' as const },
-  modalActions: { flexDirection: 'row' as const, gap: 12 },
-  cancelBtn: { flex: 1, alignItems: 'center' as const, justifyContent: 'center' as const, paddingVertical: 13, borderRadius: 14, borderWidth: 1, borderColor: themePalette.glassBorder },
-  cancelBtnText: { fontSize: 15, fontWeight: '600' as const, color: themePalette.textSecondary },
-  submitBtn: { flex: 1, alignItems: 'center' as const, justifyContent: 'center' as const, paddingVertical: 13, borderRadius: 14, backgroundColor: Palette.accentPurple },
-  submitBtnText: { fontSize: 15, fontWeight: '700' as const, color: '#fff' },
+        {/* â”€â”€ Feed â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        <ScrollView
+          contentContainerStyle={[styles.feedContent, { paddingBottom: insets.bottom + 100 }]}
+          showsVerticalScrollIndicator={false}
+        >
+          {loading ? (
+            <View style={styles.emptyState}>
+              <Text style={[styles.emptyText, { color: tokens.textMuted }]}>Loadingâ€¦</Text>
+            </View>
+          ) : filtered.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Ionicons name="document-text-outline" size={40} color={tokens.textMuted} />
+              <Text style={[styles.emptyText, { color: tokens.textMuted }]}>
+                {activeFilter === 'All' ? 'No grievances filed yet.' : `No ${activeFilter.toLowerCase()} grievances.`}
+              </Text>
+            </View>
+          ) : (
+            filtered.map((c, i) => <GrievanceCard key={c.id} complaint={c} index={i} />)
+          )}
+        </ScrollView>
+      </SafeAreaView>
+
+      {/* â”€â”€ Thumb-zone CTA â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      <View
+        style={[
+          styles.ctaBar,
+          {
+            backgroundColor: tokens.bgCanvas,
+            borderTopColor: tokens.borderDefault,
+            paddingBottom: insets.bottom + Space.sm,
+          },
+        ]}
+      >
+        <Pressable
+          style={[styles.reportBtn, { backgroundColor: tokens.brandPrimary }]}
+          onPress={() => setShowSheet(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Report a water issue"
+        >
+          <Ionicons name="add" size={20} color="#FFFFFF" />
+          <Text style={styles.reportBtnText}>Report Water Issue</Text>
+        </Pressable>
+      </View>
+
+      {/* â”€â”€ Submission sheet â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      <SubmissionSheet
+        visible={showSheet}
+        onClose={() => setShowSheet(false)}
+        onSubmitted={() => refresh()}
+      />
+    </View>
+  );
+}
+
+// â”€â”€â”€ Styles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  safe: { flex: 1 },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Space.base,
+    paddingTop: Space.base,
+    paddingBottom: Space.sm,
+  },
+  screenTitle: { ...Type.screenTitle },
+  screenSub: { ...Type.caption, marginTop: 2 },
+
+  filterRow: {
+    flexDirection: 'row',
+    gap: Space.sm,
+    paddingHorizontal: Space.base,
+    paddingBottom: Space.sm,
+  },
+
+  divider: { height: 1, marginHorizontal: 0 },
+
+  feedContent: { padding: Space.base, gap: Space.sm },
+
+  card: { borderRadius: Radius.lg, gap: Space.sm },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
+  catIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardMeta: { flex: 1, gap: 2 },
+  cardCategory: { fontSize: 14, fontWeight: '600', lineHeight: 18 },
+  cardSubRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  cardSubText: { fontSize: 12, lineHeight: 16 },
+  cardRight: { alignItems: 'flex-end', gap: 2 },
+  ticketId: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  timestamp: { fontSize: 12, lineHeight: 16 },
+
+  cardDesc: { fontSize: 13, lineHeight: 18 },
+  stepperWrap: { paddingTop: Space.xs },
+
+  emptyState: { alignItems: 'center', paddingVertical: 48, gap: Space.sm },
+  emptyText: { fontSize: 14, lineHeight: 20 },
+
+  // CTA bar
+  ctaBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: Space.base,
+    paddingTop: Space.sm,
+    borderTopWidth: 1,
+  },
+  reportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.sm,
+    minHeight: 50,
+    borderRadius: Radius.md,
+  },
+  reportBtnText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF', lineHeight: 21 },
+
+  // Sheet
+  sheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
+  sheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderTopWidth: 1,
+    paddingHorizontal: Space.base,
+    paddingTop: Space.base,
+    gap: Space.sm,
+  },
+  sheetScroll: { gap: Space.sm, paddingBottom: Space.xl },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    marginBottom: Space.xs,
+  },
+  sheetTitle: { fontSize: 18, fontWeight: '700', lineHeight: 24 },
+  sheetSubtitle: { fontSize: 13, lineHeight: 18, marginBottom: Space.xs },
+
+  fieldLabel: { fontSize: 12, fontWeight: '600', lineHeight: 16, letterSpacing: 0.3 },
+  fieldError: { fontSize: 12, lineHeight: 16, marginTop: -4 },
+
+  gpsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    minHeight: 44,
+    paddingHorizontal: Space.xs,
+  },
+  gpsText: { flex: 1, fontSize: 13, lineHeight: 18 },
+  gpsRetry: { fontSize: 13, fontWeight: '600', lineHeight: 18 },
+
+  photoAttach: {
+    minHeight: 56,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderRadius: Radius.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.sm,
+  },
+  photoAttachText: { fontSize: 14, lineHeight: 20, fontWeight: '500' },
+  photoPreviewWrap: { position: 'relative', alignSelf: 'stretch' },
+  photoPreview: {
+    height: 160,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  photoRemove: {
+    position: 'absolute',
+    top: Space.sm,
+    right: Space.sm,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  categoryScroll: { gap: Space.sm, paddingBottom: Space.xs },
+
+  textInput: {
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: Space.base,
+    paddingVertical: Space.md,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  textArea: { minHeight: 90 },
+
+  sheetActions: { flexDirection: 'row', gap: Space.sm, marginTop: Space.xs },
+  cancelBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+  },
+  cancelBtnText: { fontSize: 15, fontWeight: '600', lineHeight: 21 },
+  submitBtn: {
+    flex: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    borderRadius: Radius.md,
+  },
+  submitBtnText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF', lineHeight: 21 },
 });

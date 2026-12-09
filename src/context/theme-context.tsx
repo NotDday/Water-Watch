@@ -1,14 +1,20 @@
 import { PropsWithChildren, createContext, useContext, useMemo, useState } from 'react';
 import { useColorScheme as useSystemColorScheme } from 'react-native';
 
-import { ColorScheme, getPalette, type AppPalette } from '@/constants/theme';
+import { getPalette, type AppPalette } from '@/constants/theme';
+import {
+  getTokens,
+  type ColorScheme,
+  type ThemeTokens,
+} from '@/theme/tokens';
 
 export type ThemePreference = ColorScheme | 'system';
 
 type ThemeContextValue = {
   preference: ThemePreference;
   scheme: ColorScheme;
-  palette: AppPalette;
+  palette: AppPalette; // legacy Palette — kept for screens not yet migrated
+  tokens: ThemeTokens;
   setPreference: (preference: ThemePreference) => void;
 };
 
@@ -21,7 +27,13 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     preference === 'system' ? (systemScheme === 'light' ? 'light' : 'dark') : preference;
 
   const value = useMemo(
-    () => ({ preference, scheme, palette: getPalette(scheme), setPreference }),
+    () => ({
+      preference,
+      scheme,
+      palette: getPalette(scheme),
+      tokens: getTokens(scheme),
+      setPreference,
+    }),
     [preference, scheme],
   );
 

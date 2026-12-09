@@ -10,7 +10,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeInDown, FadeInLeft } from "react-native-reanimated";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 
 import { GlassCard } from "@/components/ui/glass-card";
 import { GradientBackground } from "@/components/ui/gradient-background";
@@ -36,7 +35,7 @@ function MenuItem({ icon, label, subtitle, value, accent, danger, index, onPress
   return (
     <Animated.View entering={FadeInDown.duration(400).delay(360 + index * 60)}>
       <Pressable onPress={onPress} style={({ pressed }) => [styles.menuItem, pressed && { opacity: 0.7 }]}>
-        <View style={[styles.menuIconBox, { backgroundColor: (accent ?? Palette.accentPurple) + "20" }]}>
+        <View style={[styles.menuIconBox, { backgroundColor: (accent ?? Palette.accentBlue) + "20" }]}>
           {icon}
         </View>
         <View style={styles.menuBody}>
@@ -89,20 +88,15 @@ export default function ProfileScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
 
-          {/* ── Hero identity ──────────────────────── */}
+          {/* â”€â”€ Hero identity â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           <Animated.View entering={FadeIn.duration(700)} style={styles.heroSection}>
             {/* Avatar with gradient ring */}
             <View style={styles.avatarFrame}>
-              <LinearGradient
-                colors={[Palette.accentPurple, Palette.accentBlue, Palette.accentCyan]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.avatarRing}
-              >
+              <View style={[styles.avatarRing, { backgroundColor: Palette.accentBlue + '22', borderColor: Palette.accentBlue + '60', borderWidth: 2 }]}>
                 <View style={styles.avatarInner}>
                   <Text style={styles.avatarInitials}>{initials}</Text>
                 </View>
-              </LinearGradient>
+              </View>
               {/* Online dot */}
               <View style={styles.onlineDot} />
             </View>
@@ -115,7 +109,7 @@ export default function ProfileScreen() {
             </View>
           </Animated.View>
 
-          {/* ── Stat pills ─────────────────────────── */}
+          {/* â”€â”€ Stat pills â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           <Animated.View entering={FadeInLeft.duration(500).delay(200)} style={styles.statsRow}>
             <GlassCard style={styles.statCard}>
               <Ionicons name="document-text-outline" size={16} color={Palette.accentBlue} />
@@ -133,13 +127,13 @@ export default function ProfileScreen() {
               <Text style={styles.statLab}>Rating</Text>
             </GlassCard>
             <GlassCard style={styles.statCard}>
-              <MaterialCommunityIcons name="calendar-check" size={16} color={Palette.accentPurple} />
+              <MaterialCommunityIcons name="calendar-check" size={16} color={Palette.accentBlue} />
               <Text style={styles.statVal}>6mo</Text>
               <Text style={styles.statLab}>Active</Text>
             </GlassCard>
           </Animated.View>
 
-          {/* ── Contact info card ─────────────────── */}
+          {/* â”€â”€ Contact info card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           <Animated.View entering={FadeInDown.duration(500).delay(280)}>
             <GlassCard highlight style={styles.contactCard}>
               <View style={styles.contactRow}>
@@ -153,8 +147,8 @@ export default function ProfileScreen() {
               </View>
               <View style={styles.contactDivider} />
               <View style={styles.contactRow}>
-                <View style={[styles.contactIcon, { backgroundColor: Palette.accentPurple + "22" }]}>
-                  <Ionicons name="mail-outline" size={14} color={Palette.accentPurple} />
+                <View style={[styles.contactIcon, { backgroundColor: Palette.accentBlue + "22" }]}>
+                  <Ionicons name="mail-outline" size={14} color={Palette.accentBlue} />
                 </View>
                 <View>
                   <Text style={styles.contactLabel}>Email</Text>
@@ -174,7 +168,7 @@ export default function ProfileScreen() {
             </GlassCard>
           </Animated.View>
 
-          {/* ── Settings sections ──────────────────── */}
+          {/* â”€â”€ Settings sections â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           <MenuSection title="Monitoring">
             <MenuItem
               index={0}
@@ -209,10 +203,10 @@ export default function ProfileScreen() {
           <MenuSection title="Account">
             <MenuItem
               index={3}
-              icon={<Ionicons name="person-outline" size={16} color={Palette.accentPurple} />}
+              icon={<Ionicons name="person-outline" size={16} color={Palette.accentBlue} />}
               label="Edit Profile"
               subtitle="Name, photo, bio"
-              accent={Palette.accentPurple}
+              accent={Palette.accentBlue}
               onPress={() => Alert.alert('Coming Soon', 'Profile editing will be available in a future update.')}
             />
             <Divider />
@@ -238,8 +232,8 @@ export default function ProfileScreen() {
             <Animated.View entering={FadeInDown.duration(400).delay(360 + 6 * 60)}>
               <View style={[styles.menuItem, { flexDirection: 'column', alignItems: 'stretch' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={[styles.menuIconBox, { backgroundColor: Palette.accentPurple + '20' }]}>
-                    <Ionicons name="color-palette-outline" size={16} color={Palette.accentPurple} />
+                  <View style={[styles.menuIconBox, { backgroundColor: Palette.accentBlue + '20' }]}>
+                    <Ionicons name="color-palette-outline" size={16} color={Palette.accentBlue} />
                   </View>
                   <View style={styles.menuBody}>
                     <Text style={styles.menuLabel}>Appearance</Text>
@@ -281,7 +275,7 @@ export default function ProfileScreen() {
             />
           </MenuSection>
 
-          {/* ── Logout ────────────────────────────── */}
+          {/* â”€â”€ Logout â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           <Animated.View entering={FadeInDown.duration(400).delay(860)} style={styles.logoutWrap}>
             <Pressable
               style={({ pressed }) => [styles.logoutBtn, pressed && { opacity: 0.7 }]}
@@ -333,10 +327,10 @@ const getStyles = (themePalette: AppPalette) => StyleSheet.create({
   contactIcon: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   contactLabel: { fontSize: 10, color: themePalette.textTertiary, textTransform: "uppercase", letterSpacing: 0.5 },
   contactValue: { fontSize: 13, fontWeight: "600", color: themePalette.textPrimary, marginTop: 2 },
-  contactDivider: { height: 1, backgroundColor: themePalette.glassBorder, marginHorizontal: 14 },
+  contactDivider: { height: 1, backgroundColor: (themePalette.bgCardBorder ?? 'rgba(30,41,59,0.12)'), marginHorizontal: 14 },
 
 // theme picker
-  themePicker: { flexDirection: 'row', backgroundColor: themePalette.glassBackground, borderRadius: 10, padding: 4, marginTop: 14 },
+  themePicker: { flexDirection: 'row', backgroundColor: (themePalette.bgCard ?? 'rgba(255,255,255,0.06)'), borderRadius: 10, padding: 4, marginTop: 14 },
   themeOption: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: 8 },
   themeOptionActive: { backgroundColor: themePalette.bgElevated, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
   themeOptionText: { fontSize: 13, fontWeight: '600', color: themePalette.textTertiary },
@@ -353,7 +347,7 @@ const getStyles = (themePalette: AppPalette) => StyleSheet.create({
   menuSubtitle: { fontSize: 11, color: themePalette.textTertiary, marginTop: 1 },
   menuRight: { flexDirection: "row", alignItems: "center", gap: 6 },
   menuValue: { fontSize: 13, color: themePalette.textSecondary },
-  menuDivider: { height: 1, backgroundColor: themePalette.glassBorder, marginHorizontal: 14 },
+  menuDivider: { height: 1, backgroundColor: (themePalette.bgCardBorder ?? 'rgba(30,41,59,0.12)'), marginHorizontal: 14 },
 
   // logout
   logoutWrap: { alignItems: "center", paddingVertical: 8 },

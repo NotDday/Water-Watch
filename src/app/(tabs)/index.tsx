@@ -1,6 +1,5 @@
 
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React from "react";
 import {
@@ -47,16 +46,11 @@ function MetricTile({ icon, label, value, unit, accentColor, delay }: MetricTile
   return (
     <Animated.View entering={FadeInDown.duration(500).delay(delay)} style={[styles.metricTile, { width: METRIC_TILE_W }]}>
       <GlassCard style={styles.metricCard}>
-        <LinearGradient
-          colors={[accentColor + "28", "transparent"]}
-          style={styles.metricAccent}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-        />
+        <View style={[styles.metricAccent, { backgroundColor: accentColor + '14' }]} />
         <View style={[styles.metricIconWrap, { backgroundColor: accentColor + "22" }]}>
           {icon}
         </View>
-        <Text style={[styles.metricValue, { color: palette.textPrimary }]}>
+        <Text style={[styles.metricValue, { color: palette.textPrimary, fontVariant: ['tabular-nums'] }]}>
           {value}
           <Text style={[styles.metricUnit, { color: palette.textSecondary }]}> {unit}</Text>
         </Text>
@@ -164,12 +158,7 @@ export default function HomeScreen() {
           {/* Live alert banner */}
           <Animated.View entering={FadeInDown.duration(500).delay(100)}>
             <Pressable onPress={() => router.push("/monitoring")} style={({ pressed }) => pressed && { opacity: 0.85 }}>
-              <LinearGradient
-                colors={[riskColor + "33", riskColor + "11"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={[styles.alertBanner, { borderColor: riskColor + "55" }]}
-              >
+              <View style={[styles.alertBanner, { borderColor: riskColor + "55", backgroundColor: riskColor + "18" }]}>
                 <View style={[styles.alertDot, { backgroundColor: riskColor }]} />
                 <Text style={[styles.alertText, { color: riskColor }]}>
                   {riskLabel === "Low" ? "Conditions Normal" :
@@ -179,7 +168,7 @@ export default function HomeScreen() {
                     "Waiting for sensor data"}
                 </Text>
                 <Ionicons name="chevron-forward" size={14} color={riskColor} style={{ marginLeft: "auto" }} />
-              </LinearGradient>
+              </View>
             </Pressable>
           </Animated.View>
 
@@ -312,13 +301,13 @@ export default function HomeScreen() {
                 </Text>
               </View>
               <View style={styles.levelTrack}>
-                <LinearGradient
-                  colors={[Palette.accentBlue, Palette.accentCyan]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
+                <View
                   style={[
                     styles.levelFill,
-                    { width: `${Math.max(0, Math.min(100, ((readings?.water_level ?? 0) / 5) * 100))}%` },
+                    {
+                      width: `${Math.max(0, Math.min(100, ((readings?.water_level ?? 0) / 5) * 100))}%`,
+                      backgroundColor: Palette.accentBlue,
+                    },
                   ]}
                 />
               </View>
@@ -334,7 +323,7 @@ export default function HomeScreen() {
           <Animated.View entering={FadeInDown.duration(500).delay(600)} style={styles.actionsRow}>
             <Pressable onPress={() => router.push("/monitoring")} style={({ pressed }) => [styles.actionCardPressable, pressed && { opacity: 0.75 }]}>
               <GlassCard style={styles.actionCard}>
-                <Ionicons name="cellular" size={22} color={Palette.accentPurple} />
+                <Ionicons name="cellular" size={22} color={Palette.accentBlue} />
                 <Text style={styles.actionLabel}>Monitoring</Text>
               </GlassCard>
             </Pressable>
@@ -395,7 +384,7 @@ const getStyles = (themePalette: AppPalette) => StyleSheet.create({
   heroStationName: { fontSize: 13, fontWeight: "600", color: themePalette.textPrimary, lineHeight: 17 },
   heroStatRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   heroStatText: { fontSize: 11, color: themePalette.textSecondary },
-  stationRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: themePalette.glassBorder },
+  stationRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: themePalette.bgCardBorder ?? 'rgba(30,41,59,0.12)' },
   stationRowLabel: { fontSize: 11, color: themePalette.textTertiary, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1 },
   stationDots: { flexDirection: "row", gap: 14 },
   stationDot: { alignItems: "center", gap: 4 },
@@ -406,7 +395,7 @@ const getStyles = (themePalette: AppPalette) => StyleSheet.create({
   // section header
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 7 },
-  sectionDot: { width: 3, height: 16, borderRadius: 2, backgroundColor: themePalette.accentPurple },
+  sectionDot: { width: 3, height: 16, borderRadius: 2, backgroundColor: themePalette.accentBlue },
   sectionTitle: { fontSize: 15, fontWeight: "700", color: themePalette.textPrimary },
   livePill: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: themePalette.accentGreen + "22", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
   livePillDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: themePalette.accentGreen },
@@ -428,7 +417,7 @@ const getStyles = (themePalette: AppPalette) => StyleSheet.create({
   levelTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   levelTitle: { fontSize: 14, fontWeight: "600", color: themePalette.textPrimary },
   levelValue: { fontSize: 16, fontWeight: "700", color: themePalette.accentBlue },
-  levelTrack: { height: 8, borderRadius: 4, backgroundColor: themePalette.glassBackground, overflow: "hidden" },
+  levelTrack: { height: 8, borderRadius: 4, backgroundColor: themePalette.bgCard ?? 'rgba(255,255,255,0.08)', overflow: "hidden" },
   levelFill: { height: "100%", borderRadius: 4 },
   levelScale: { flexDirection: "row", justifyContent: "space-between" },
   levelScaleText: { fontSize: 10, color: themePalette.textTertiary },

@@ -1,27 +1,21 @@
-import { LinearGradient } from 'expo-linear-gradient';
+// Solid-canvas wrapper — replaces the old LinearGradient GradientBackground.
 import { PropsWithChildren } from 'react';
-import { StyleSheet, ViewStyle } from 'react-native';
+import { StyleSheet, View, ViewStyle } from 'react-native';
 
 import { useAppTheme } from '@/context/theme-context';
 
 type Props = PropsWithChildren<{ style?: ViewStyle }>;
 
 export function GradientBackground({ children, style }: Props) {
-  const { palette } = useAppTheme();
+  const { tokens } = useAppTheme();
 
   return (
-    <LinearGradient
-      colors={[palette.gradientStart, palette.gradientMid, palette.gradientEnd]}
-      start={{ x: 0.5, y: 0 }}
-      end={{ x: 0.5, y: 1 }}
-      style={[styles.gradient, style]}>
+    <View style={[styles.fill, { backgroundColor: tokens.bgCanvas }, style]}>
       {children}
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  gradient: {
-    flex: 1,
-  },
+  fill: { flex: 1 },
 });

@@ -1,51 +1,67 @@
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { Ionicons } from '@expo/vector-icons';
+import { Tabs } from 'expo-router';
+import { Platform, StyleSheet } from 'react-native';
 
 import { useAppTheme } from '@/context/theme-context';
 
+type TabIcon = keyof typeof Ionicons.glyphMap;
+
+interface TabConfig {
+  name: string;
+  label: string;
+  icon: TabIcon;
+  iconFocused: TabIcon;
+}
+
+const TABS: TabConfig[] = [
+  { name: 'index', label: 'Home', icon: 'water-outline', iconFocused: 'water' },
+  { name: 'monitoring', label: 'Monitoring', icon: 'pulse-outline', iconFocused: 'pulse' },
+  { name: 'complaints', label: 'Grievances', icon: 'flag-outline', iconFocused: 'flag' },
+  { name: 'profile', label: 'Profile', icon: 'person-outline', iconFocused: 'person' },
+];
+
 export default function AppTabs() {
-  const { palette } = useAppTheme();
+  const { tokens } = useAppTheme();
 
   return (
-    <NativeTabs
-      backgroundColor={palette.bgDeep}
-      indicatorColor={palette.accentPurple}
-      labelStyle={{
-        selected: { color: palette.textPrimary },
-        default: { color: palette.textTertiary },
-      }}>
-
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          sf={{ default: "house", selected: "house.fill" }}
-          md={{ default: "home", selected: "home" }}
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: tokens.brandPrimary,
+        tabBarInactiveTintColor: tokens.textMuted,
+        tabBarStyle: {
+          backgroundColor: tokens.bgSurface,
+          borderTopColor: tokens.borderDefault,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          paddingBottom: 0,
+          height: Platform.select({ ios: 84, default: 60 }),
+        },
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: '600',
+          lineHeight: 16,
+        },
+        tabBarIconStyle: { marginTop: 4 },
+        tabBarItemStyle: { minHeight: 44, paddingVertical: 6 },
+        sceneStyle: { backgroundColor: tokens.bgCanvas },
+      }}
+    >
+      {TABS.map((tab) => (
+        <Tabs.Screen
+          key={tab.name}
+          name={tab.name}
+          options={{
+            title: tab.label,
+            tabBarIcon: ({ color, focused, size }) => (
+              <Ionicons
+                name={focused ? tab.iconFocused : tab.icon}
+                size={size ?? 22}
+                color={color}
+              />
+            ),
+          }}
         />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="monitoring">
-        <NativeTabs.Trigger.Label>Monitoring</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          sf={{ default: "waveform.path.ecg", selected: "waveform.path.ecg" }}
-          md={{ default: "sensors", selected: "sensors" }}
-        />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="complaints">
-        <NativeTabs.Trigger.Label>Complaints</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          sf={{ default: "exclamationmark.bubble", selected: "exclamationmark.bubble.fill" }}
-          md={{ default: "warning", selected: "warning" }}
-        />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }}
-          md={{ default: "person", selected: "person" }}
-        />
-      </NativeTabs.Trigger>
-
-    </NativeTabs>
+      ))}
+    </Tabs>
   );
 }

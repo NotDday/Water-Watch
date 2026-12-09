@@ -54,7 +54,7 @@ export function AnimatedGauge({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={Palette.glassBorder}
+          stroke={Palette.bgCardBorder}
           strokeWidth={strokeWidth}
           fill="none"
         />

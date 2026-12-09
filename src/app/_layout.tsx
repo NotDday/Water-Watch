@@ -1,9 +1,5 @@
 import { DarkTheme, DefaultTheme, ThemeProvider as RouterThemeProvider, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import {
-  MD3DarkTheme,
-  Provider as PaperProvider,
-} from 'react-native-paper';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AuthProvider, useAuth } from '@/context/auth-context';
@@ -22,42 +18,33 @@ export default function RootLayout() {
 }
 
 function ThemedApp() {
-  const { palette, scheme } = useAppTheme();
+  const { tokens, scheme } = useAppTheme();
   const { isLoggedIn } = useAuth();
 
-  const paperTheme = {
-    ...(scheme === 'dark' ? MD3DarkTheme : undefined),
-    colors: {
-      ...(scheme === 'dark' ? MD3DarkTheme.colors : {}),
-      primary: palette.accentPurple,
-      background: palette.bgDeep,
-      surface: palette.bgDeep,
-      surfaceVariant: palette.bgCard,
-    },
-  };
   const baseNavTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
     ...baseNavTheme,
     colors: {
       ...baseNavTheme.colors,
-      background: 'transparent',
-      card: palette.bgDeep,
+      background: tokens.bgCanvas,
+      card: tokens.bgSurface,
+      primary: tokens.brandPrimary,
+      text: tokens.textPrimary,
+      border: tokens.borderDefault,
     },
   };
 
   return (
     <RouterThemeProvider value={navTheme}>
-      <PaperProvider theme={paperTheme}>
-        <AnimatedSplashOverlay />
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Protected guard={!isLoggedIn}>
-            <Stack.Screen name="(auth)" />
-          </Stack.Protected>
-          <Stack.Protected guard={isLoggedIn}>
-            <Stack.Screen name="(tabs)" />
-          </Stack.Protected>
-        </Stack>
-      </PaperProvider>
+      <AnimatedSplashOverlay />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tokens.bgCanvas } }}>
+        <Stack.Protected guard={!isLoggedIn}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Protected guard={isLoggedIn}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+      </Stack>
     </RouterThemeProvider>
   );
 }

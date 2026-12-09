@@ -1,5 +1,4 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import React, { useState } from "react";
 import {
   Pressable,
@@ -13,7 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { GlassCard } from "@/components/ui/glass-card";
 import { GradientBackground } from "@/components/ui/gradient-background";
-import { Palette, getRiskColor, type AppPalette } from "@/constants/theme";
+import { getRiskColor, Palette, type AppPalette } from "@/constants/theme";
 import { useAppTheme } from "@/context/theme-context";
 import {
   useLatestPredictions,
@@ -48,7 +47,7 @@ function MetricRow({ icon, label, value, unit, threshold, accent }: MetricRowPro
         {threshold && <Text style={styles.metricRowThresh}>Threshold: {threshold}</Text>}
       </View>
       <View style={styles.metricRowRight}>
-        <Text style={styles.metricRowValue}>{value}</Text>
+        <Text style={[styles.metricRowValue, { fontVariant: ['tabular-nums'] }]}>{value}</Text>
         <Text style={styles.metricRowUnit}>{unit}</Text>
       </View>
     </View>
@@ -92,7 +91,7 @@ function StationCard({ station, readings, prediction, index, expanded, onToggle 
 
   return (
     <Animated.View entering={FadeInDown.duration(500).delay(180 + index * 120)}>
-      <GlassCard style={[styles.stationCard, { borderLeftColor: riskColor, borderLeftWidth: 3 }]}>
+      <GlassCard style={styles.stationCard}>
         {/* Card header row */}
         <Pressable style={styles.stationHeader} onPress={onToggle}>
           {/* Station identity */}
@@ -124,14 +123,8 @@ function StationCard({ station, readings, prediction, index, expanded, onToggle 
           </View>
         </Pressable>
 
-        {/* Risk level strip */}
-        <View style={styles.riskStrip}>
-          <LinearGradient
-            colors={[riskColor + "44", riskColor + "11"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={[styles.riskStripGrad, { width: `${riskPct}%` }]}
-          />
+        {/* Risk level strip — solid tint bar */}
+        <View style={[styles.riskStrip, { backgroundColor: riskColor + '22' }]}>
           <Text style={[styles.riskStripLabel, { color: riskColor }]}>{prediction?.risk_level ?? "—"} Risk · {prediction?.prediction_horizon} forecast</Text>
         </View>
 
@@ -181,8 +174,8 @@ function StationCard({ station, readings, prediction, index, expanded, onToggle 
             {/* Coordinates strip */}
             <View style={styles.coordsRow}>
               <Ionicons name="globe-outline" size={12} color={palette.textTertiary} />
-              <Text style={styles.coordsText}>
-                {station.lat.toFixed(4)}°N · {station.lng.toFixed(4)}°E
+              <Text style={[styles.coordsText, { fontVariant: ['tabular-nums'] }]}>
+                {station.lat.toFixed(5)}°N · {station.lng.toFixed(5)}°E
               </Text>
             </View>
           </Animated.View>
@@ -337,7 +330,7 @@ export default function MonitoringScreen() {
               <MaterialCommunityIcons
                 name="update"
                 size={18}
-                color={Palette.accentPurple}
+                color={Palette.accentBlue}
               />
               <Text style={styles.statNum}>5m</Text>
               <Text style={styles.statLabel}>Update</Text>
@@ -423,7 +416,7 @@ const getStyles = (themePalette: AppPalette) => StyleSheet.create({
   statLabel: { fontSize: 9, color: themePalette.textTertiary, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
 
   sectionRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  sectionAccent: { width: 3, height: 16, borderRadius: 2, backgroundColor: themePalette.accentPurple },
+  sectionAccent: { width: 3, height: 16, borderRadius: 2, backgroundColor: themePalette.accentBlue },
   sectionTitle: { fontSize: 14, fontWeight: "700", color: themePalette.textPrimary },
 
   // station card
@@ -441,14 +434,13 @@ const getStyles = (themePalette: AppPalette) => StyleSheet.create({
   signalBarsWrap: { flexDirection: "row", alignItems: "flex-end", gap: 2 },
   signalBar: { width: 4, borderRadius: 2 },
   signalBarActive: { backgroundColor: themePalette.accentGreen },
-  signalBarInactive: { backgroundColor: themePalette.glassBorder },
+  signalBarInactive: { backgroundColor: themePalette.glassBorder ?? 'rgba(255,255,255,0.12)' },
 
-  riskStrip: { height: 28, justifyContent: "center", paddingHorizontal: 16, overflow: "hidden" },
-  riskStripGrad: { position: "absolute", left: 0, top: 0, bottom: 0 },
+  riskStrip: { height: 28, justifyContent: "center", paddingHorizontal: 16, overflow: "hidden", borderRadius: 0 },
   riskStripLabel: { fontSize: 11, fontWeight: "600", letterSpacing: 0.2 },
 
   metricsSection: { paddingHorizontal: 16, paddingBottom: 14, gap: 10 },
-  metricsDivider: { height: 1, backgroundColor: themePalette.glassBorder, marginBottom: 4 },
+  metricsDivider: { height: 1, backgroundColor: themePalette.glassBorder ?? 'rgba(255,255,255,0.12)', marginBottom: 4 },
   metricRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   metricRowIcon: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   metricRowBody: { flex: 1 },
