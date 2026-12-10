@@ -4,7 +4,6 @@ import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -79,25 +78,27 @@ export default function RegisterScreen() {
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [focused, setFocused] = useState<FieldName | null>(null);
+  const [banner, setBanner] = useState<{ type: "error" | "success"; message: string } | null>(null);
 
   const strength = getPasswordStrength(password);
 
   async function handleRegister() {
     if (!fullName || !email || !password) {
-      Alert.alert("Missing fields", "Please fill in all fields.");
+      setBanner({ type: "error", message: "Please fill in all fields." });
       return;
     }
     if (password.length < 6) {
-      Alert.alert("Weak password", "Password must be at least 6 characters.");
+      setBanner({ type: "error", message: "Password must be at least 6 characters." });
       return;
     }
     setBusy(true);
+    setBanner(null);
     const { error } = await signUp(email.trim(), password, fullName.trim());
     setBusy(false);
     if (error) {
-      Alert.alert("Registration failed", error.message);
+      setBanner({ type: "error", message: error.message });
     } else {
-      Alert.alert("Check your email", "We sent a confirmation link to your email address.");
+      setBanner({ type: "success", message: "Account created! Check your email for a confirmation link." });
     }
   }
 
@@ -107,36 +108,14 @@ export default function RegisterScreen() {
   ];
   const iconColor = (name: FieldName) => (focused === name ? C.blue : palette.textTertiary);
 
-  return (
-    <GradientBackground>
-      {/* Ambient glow: cyan/blue top-left, indigo/teal bottom-right */}
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
-        <Defs>
-          <RadialGradient id="blobA" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={C.cyan} stopOpacity={0.35} />
-            <Stop offset="1" stopColor={C.blue} stopOpacity={0} />
-          </RadialGradient>
-          <RadialGradient id="blobB" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={C.indigo} stopOpacity={0.32} />
-            <Stop offset="1" stopColor={C.teal} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Circle cx="8%" cy="6%" r={300} fill="url(#blobA)" />
-        <Circle cx="94%" cy="96%" r={320} fill="url(#blobB)" />
-      </Svg>
-
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          style={styles.safeArea}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-        >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            <Animated.View entering={FadeIn.duration(500)} style={styles.cardWrap}>
-              <GlassCard highlight style={styles.card}>
+  const form = (
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      <Animated.View entering={FadeIn.duration(500)} style={styles.cardWrap}>
+        <GlassCard highlight style={styles.card}>
                 {/* Header: back button and brand badge */}
                 <View style={styles.headerRow}>
                   <Pressable
@@ -163,6 +142,19 @@ export default function RegisterScreen() {
                   </Text>
                   <Text style={styles.subtitle}>Sign up with your name, email, and password.</Text>
                 </View>
+
+                {/* Inline banner — works on web and native */}
+                {banner && (
+                  <View
+                    style={[
+                      styles.banner,
+                      banner.type === "error" && styles.bannerError,
+                      banner.type === "success" && styles.bannerSuccess,
+                    ]}
+                  >
+                    <Text style={styles.bannerText}>{banner.message}</Text>
+                  </View>
+                )}
 
                 {/* Full name */}
                 <View style={styles.field}>
@@ -298,10 +290,39 @@ export default function RegisterScreen() {
                 <Text style={styles.terms}>
                   By signing up, you agree to our Terms of Service and Privacy Policy.
                 </Text>
-              </GlassCard>
-            </Animated.View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+        </GlassCard>
+      </Animated.View>
+    </ScrollView>
+  );
+
+  return (
+    <GradientBackground>
+      {/* Ambient glow: cyan/blue top-left, indigo/teal bottom-right */}
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
+        <Defs>
+          <RadialGradient id="blobA" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={C.cyan} stopOpacity={0.35} />
+            <Stop offset="1" stopColor={C.blue} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="blobB" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={C.indigo} stopOpacity={0.32} />
+            <Stop offset="1" stopColor={C.teal} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx="8%" cy="6%" r={300} fill="url(#blobA)" />
+        <Circle cx="94%" cy="96%" r={320} fill="url(#blobB)" />
+      </Svg>
+
+      <SafeAreaView style={styles.safeArea}>
+        {/* Android: window resize handles the keyboard; extra avoidance here
+            re-lays-out the centered card mid-tap and focus jumps fields. */}
+        {Platform.OS === "ios" ? (
+          <KeyboardAvoidingView style={styles.safeArea} behavior="padding">
+            {form}
+          </KeyboardAvoidingView>
+        ) : (
+          <View style={styles.safeArea}>{form}</View>
+        )}
       </SafeAreaView>
     </GradientBackground>
   );
@@ -364,6 +385,24 @@ const getStyles = (themePalette: AppPalette) =>
       letterSpacing: -0.6,
     },
     subtitle: { fontSize: 14, lineHeight: 20, color: themePalette.textSecondary },
+
+    // Inline banner (replaces Alert so messages show on web too)
+    banner: {
+      borderRadius: 12,
+      borderWidth: 1,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      gap: 6,
+    },
+    bannerError: {
+      backgroundColor: "rgba(240,82,79,0.12)",
+      borderColor: "rgba(240,82,79,0.4)",
+    },
+    bannerSuccess: {
+      backgroundColor: "rgba(16,185,129,0.12)",
+      borderColor: "rgba(16,185,129,0.4)",
+    },
+    bannerText: { fontSize: 13, lineHeight: 19, color: themePalette.textPrimary },
 
     // Fields
     field: { gap: 6 },

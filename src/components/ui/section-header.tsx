@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { useAppTheme } from '@/context/theme-context';
+import { Space, Type } from '@/theme/tokens';
 
 type Props = {
   title: string;
@@ -9,11 +10,13 @@ type Props = {
 };
 
 export function SectionHeader({ title, subtitle, action }: Props) {
+  const { tokens } = useAppTheme();
+
   return (
     <View style={styles.container}>
       <View>
-        <Text style={styles.title}>{title}</Text>
-        {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+        <Text style={[styles.title, { color: tokens.textPrimary }]}>{title}</Text>
+        {subtitle && <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>{subtitle}</Text>}
       </View>
       {action}
     </View>
@@ -25,18 +28,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
-    marginTop: 8,
+    marginBottom: Space.base,
+    marginTop: Space.sm,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Palette.textPrimary,
-    letterSpacing: 0.3,
+    ...Type.sectionTitle,
   },
   subtitle: {
-    fontSize: 13,
-    color: Palette.textSecondary,
+    ...Type.caption,
     marginTop: 2,
   },
 });

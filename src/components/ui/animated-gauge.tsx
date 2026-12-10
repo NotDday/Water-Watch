@@ -9,7 +9,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
-import { Palette } from '@/constants/theme';
+import { useAppTheme } from '@/context/theme-context';
+import { Type } from '@/theme/tokens';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -30,6 +31,7 @@ export function AnimatedGauge({
   label,
   sublabel,
 }: Props) {
+  const { tokens } = useAppTheme();
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
 
@@ -49,16 +51,14 @@ export function AnimatedGauge({
   return (
     <Animated.View entering={FadeInUp.duration(800).delay(200)} style={styles.container}>
       <Svg width={size} height={size}>
-        {/* Background track */}
         <Circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={Palette.bgCardBorder}
+          stroke={tokens.borderDefault}
           strokeWidth={strokeWidth}
           fill="none"
         />
-        {/* Animated progress */}
         <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
@@ -75,7 +75,7 @@ export function AnimatedGauge({
       <View style={[styles.labelContainer, { width: size, height: size }]}>
         <Animated.Text style={[styles.labelText, { color }]}>{label}</Animated.Text>
         {sublabel && (
-          <Animated.Text style={styles.sublabelText}>{sublabel}</Animated.Text>
+          <Animated.Text style={[styles.sublabelText, { color: tokens.textSecondary }]}>{sublabel}</Animated.Text>
         )}
       </View>
     </Animated.View>
@@ -93,12 +93,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   labelText: {
-    fontSize: 22,
-    fontWeight: '700',
+    ...Type.cardMetric,
   },
   sublabelText: {
-    fontSize: 12,
-    color: Palette.textSecondary,
+    ...Type.caption,
     marginTop: 2,
   },
 });

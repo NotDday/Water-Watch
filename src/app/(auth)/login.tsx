@@ -1,10 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+﻿import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,7 +14,6 @@ import {
 } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 
 import { GlassCard } from "@/components/ui/glass-card";
 import { GradientBackground } from "@/components/ui/gradient-background";
@@ -24,19 +21,7 @@ import { type AppPalette } from "@/constants/theme";
 import { useAuth } from "@/context/auth-context";
 import { useAppTheme } from "@/context/theme-context";
 
-// ---------------------------------------------------------------------------
-// Design tokens (same as the register screen)
-// ---------------------------------------------------------------------------
-const C = {
-  cyan: "#06B6D4",
-  teal: "#2DD4BF",
-  blue: "#2563EB",
-  indigo: "#6366F1",
-  purple: "#7C3AED",
-} as const;
-
-const BRAND_GRADIENT = [C.cyan, C.blue] as const;
-const SUBMIT_GRADIENT = [C.blue, C.indigo, C.purple] as const;
+const BRAND_COLOR = "#0B4F6C";
 const CARD_MAX_WIDTH = 448;
 
 type FieldName = "email" | "password";
@@ -44,7 +29,7 @@ type FieldName = "email" | "password";
 export default function LoginScreen() {
   const router = useRouter();
   const { palette } = useAppTheme();
-  const { signIn } = useAuth();
+  const { signIn, resendConfirmation } = useAuth();
   const styles = React.useMemo(() => getStyles(palette), [palette]);
 
   const [email, setEmail] = useState("");
@@ -52,17 +37,40 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [focused, setFocused] = useState<FieldName | null>(null);
+  const [banner, setBanner] = useState<{
+    type: "error" | "success" | "info";
+    message: string;
+  } | null>(null);
+
+  function showBanner(type: "error" | "success" | "info", message: string) {
+    setBanner({ type, message });
+  }
 
   async function handleLogin() {
     if (!email || !password) {
-      Alert.alert("Missing fields", "Please enter your email and password.");
+      showBanner("error", "Please enter your email and password.");
       return;
     }
     setBusy(true);
-    const { error } = await signIn(email.trim(), password);
+    setBanner(null);
+    const { error, code } = await signIn(email.trim(), password);
     setBusy(false);
     if (error) {
-      Alert.alert("Login failed", error.message);
+      if (code === "email_not_confirmed") {
+        showBanner("info", "Please confirm your email before signing in. Check your inbox.");
+      } else {
+        showBanner("error", error.message);
+      }
+    }
+  }
+
+  async function handleResend() {
+    setBanner(null);
+    const { error } = await resendConfirmation(email.trim());
+    if (error) {
+      showBanner("error", error.message);
+    } else {
+      showBanner("success", "Confirmation email sent. Check your inbox.");
     }
   }
 
@@ -71,6 +79,157 @@ export default function LoginScreen() {
     focused === name && styles.inputWrapFocused,
   ];
   const iconColor = (name: FieldName) => (focused === name ? C.blue : palette.textTertiary);
+
+  const form = (
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      <Animated.View entering={FadeIn.duration(500)} style={styles.cardWrap}>
+        <GlassCard highlight style={styles.card}>
+          {/* Header: back button and brand badge */}
+          <View style={styles.headerRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              onPress={() => router.back()}
+              style={({ pressed }) => [styles.backBtn, pressed && styles.backBtnPressed]}
+            >
+              <Ionicons name="arrow-back" size={20} color={palette.textSecondary} />
+            </Pressable>
+            <LinearGradient
+              colors={BRAND_GRADIENT}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.badge}
+            >
+              <Ionicons name="water" size={20} color="#fff" />
+            </LinearGradient>
+          </View>
+
+          <View style={styles.titleBlock}>
+            <Text style={styles.title} accessibilityRole="header">
+              Log In
+            </Text>
+            <Text style={styles.subtitle}>Sign in with your email and password.</Text>
+          </View>
+
+          {/* Inline banner - works on web and native */}
+          {banner && (
+            <View
+              style={[
+                styles.banner,
+                banner.type === "error" && styles.bannerError,
+                banner.type === "success" && styles.bannerSuccess,
+                banner.type === "info" && styles.bannerInfo,
+              ]}
+            >
+              <Text style={styles.bannerText}>{banner.message}</Text>
+              {banner.type === "info" && (
+                <Pressable onPress={handleResend} hitSlop={8}>
+                  <Text style={styles.bannerAction}>Resend email</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+
+          {/* Email */}
+          <View style={styles.field}>
+            <Text style={styles.label}>Email</Text>
+            <View style={fieldStyle("email")}>
+              <Ionicons name="mail-outline" size={18} color={iconColor("email")} />
+              <TextInput
+                style={styles.input}
+                placeholder="you@example.com"
+                placeholderTextColor={palette.textTertiary}
+                autoCapitalize="none"
+                autoComplete="email"
+                keyboardType="email-address"
+                accessibilityLabel="Email"
+                value={email}
+                onChangeText={setEmail}
+                onFocus={() => setFocused("email")}
+                onBlur={() => setFocused(null)}
+              />
+            </View>
+          </View>
+
+          {/* Password */}
+          <View style={styles.field}>
+            <Text style={styles.label}>Password</Text>
+            <View style={fieldStyle("password")}>
+              <Ionicons name="lock-closed-outline" size={18} color={iconColor("password")} />
+              <TextInput
+                style={styles.input}
+                placeholder="Password"
+                placeholderTextColor={palette.textTertiary}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                autoComplete="current-password"
+                accessibilityLabel="Password"
+                value={password}
+                onChangeText={setPassword}
+                onFocus={() => setFocused("password")}
+                onBlur={() => setFocused(null)}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                onPress={() => setShowPassword((v) => !v)}
+                hitSlop={8}
+              >
+                <Ionicons
+                  name={showPassword ? "eye-off-outline" : "eye-outline"}
+                  size={20}
+                  color={palette.textTertiary}
+                />
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Submit */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Log In"
+            onPress={handleLogin}
+            disabled={busy}
+            style={({ pressed }) => [
+              styles.submitWrap,
+              busy && { opacity: 0.8 },
+              pressed && styles.pressed,
+            ]}
+          >
+            <LinearGradient
+              colors={SUBMIT_GRADIENT}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.submitBtn}
+            >
+              {busy ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.submitBtnText}>Log In</Text>
+              )}
+            </LinearGradient>
+          </Pressable>
+
+          {/* Register redirect */}
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>Don&apos;t have an account?</Text>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Create account"
+              onPress={() => router.replace("/register")}
+              hitSlop={8}
+            >
+              <Text style={styles.footerLink}>Create one</Text>
+            </Pressable>
+          </View>
+        </GlassCard>
+      </Animated.View>
+    </ScrollView>
+  );
 
   return (
     <GradientBackground>
@@ -91,140 +250,15 @@ export default function LoginScreen() {
       </Svg>
 
       <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          style={styles.safeArea}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-        >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            <Animated.View entering={FadeIn.duration(500)} style={styles.cardWrap}>
-              <GlassCard highlight style={styles.card}>
-                {/* Header: back button and brand badge */}
-                <View style={styles.headerRow}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Go back"
-                    onPress={() => router.back()}
-                    style={({ pressed }) => [styles.backBtn, pressed && styles.backBtnPressed]}
-                  >
-                    <Ionicons name="arrow-back" size={20} color={palette.textSecondary} />
-                  </Pressable>
-                  <LinearGradient
-                    colors={BRAND_GRADIENT}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.badge}
-                  >
-                    <Ionicons name="water" size={20} color="#fff" />
-                  </LinearGradient>
-                </View>
-
-                <View style={styles.titleBlock}>
-                  <Text style={styles.title} accessibilityRole="header">
-                    Log In
-                  </Text>
-                  <Text style={styles.subtitle}>Sign in with your email and password.</Text>
-                </View>
-
-                {/* Email */}
-                <View style={styles.field}>
-                  <Text style={styles.label}>Email</Text>
-                  <View style={fieldStyle("email")}>
-                    <Ionicons name="mail-outline" size={18} color={iconColor("email")} />
-                    <TextInput
-                      style={styles.input}
-                      placeholder="you@example.com"
-                      placeholderTextColor={palette.textTertiary}
-                      autoCapitalize="none"
-                      autoComplete="email"
-                      keyboardType="email-address"
-                      accessibilityLabel="Email"
-                      value={email}
-                      onChangeText={setEmail}
-                      onFocus={() => setFocused("email")}
-                      onBlur={() => setFocused(null)}
-                    />
-                  </View>
-                </View>
-
-                {/* Password */}
-                <View style={styles.field}>
-                  <Text style={styles.label}>Password</Text>
-                  <View style={fieldStyle("password")}>
-                    <Ionicons name="lock-closed-outline" size={18} color={iconColor("password")} />
-                    <TextInput
-                      style={styles.input}
-                      placeholder="••••••••"
-                      placeholderTextColor={palette.textTertiary}
-                      secureTextEntry={!showPassword}
-                      autoCapitalize="none"
-                      autoComplete="current-password"
-                      accessibilityLabel="Password"
-                      value={password}
-                      onChangeText={setPassword}
-                      onFocus={() => setFocused("password")}
-                      onBlur={() => setFocused(null)}
-                    />
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={showPassword ? "Hide password" : "Show password"}
-                      onPress={() => setShowPassword((v) => !v)}
-                      hitSlop={8}
-                    >
-                      <Ionicons
-                        name={showPassword ? "eye-off-outline" : "eye-outline"}
-                        size={20}
-                        color={palette.textTertiary}
-                      />
-                    </Pressable>
-                  </View>
-                </View>
-
-                {/* Submit */}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Log In"
-                  onPress={handleLogin}
-                  disabled={busy}
-                  style={({ pressed }) => [
-                    styles.submitWrap,
-                    busy && { opacity: 0.8 },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <LinearGradient
-                    colors={SUBMIT_GRADIENT}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.submitBtn}
-                  >
-                    {busy ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <Text style={styles.submitBtnText}>Log In</Text>
-                    )}
-                  </LinearGradient>
-                </Pressable>
-
-                {/* Register redirect */}
-                <View style={styles.footerRow}>
-                  <Text style={styles.footerText}>Don&apos;t have an account?</Text>
-                  <Pressable
-                    accessibilityRole="link"
-                    accessibilityLabel="Create account"
-                    onPress={() => router.replace("/register")}
-                    hitSlop={8}
-                  >
-                    <Text style={styles.footerLink}>Create one</Text>
-                  </Pressable>
-                </View>
-              </GlassCard>
-            </Animated.View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+        {/* Android: window resize handles the keyboard; extra avoidance here
+            re-lays-out the centered card mid-tap and focus jumps fields. */}
+        {Platform.OS === "ios" ? (
+          <KeyboardAvoidingView style={styles.safeArea} behavior="padding">
+            {form}
+          </KeyboardAvoidingView>
+        ) : (
+          <View style={styles.safeArea}>{form}</View>
+        )}
       </SafeAreaView>
     </GradientBackground>
   );
@@ -287,6 +321,29 @@ const getStyles = (themePalette: AppPalette) =>
       letterSpacing: -0.6,
     },
     subtitle: { fontSize: 14, lineHeight: 20, color: themePalette.textSecondary },
+
+    // Inline banner (replaces Alert so messages show on web too)
+    banner: {
+      borderRadius: 12,
+      borderWidth: 1,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      gap: 6,
+    },
+    bannerError: {
+      backgroundColor: "rgba(240,82,79,0.12)",
+      borderColor: "rgba(240,82,79,0.4)",
+    },
+    bannerSuccess: {
+      backgroundColor: "rgba(16,185,129,0.12)",
+      borderColor: "rgba(16,185,129,0.4)",
+    },
+    bannerInfo: {
+      backgroundColor: "rgba(6,182,212,0.12)",
+      borderColor: "rgba(6,182,212,0.4)",
+    },
+    bannerText: { fontSize: 13, lineHeight: 19, color: themePalette.textPrimary },
+    bannerAction: { fontSize: 13, fontWeight: "700", color: C.blue },
 
     // Fields
     field: { gap: 6 },

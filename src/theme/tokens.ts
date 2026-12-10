@@ -59,7 +59,7 @@ export const lightTokens: ThemeTokens = {
 
   severity: {
     low: { fg: '#0F7657', bg: '#E7F6F0', icon: 'checkmark-circle', guidance: 'Safe for drinking & irrigation' },
-    moderate: { fg: '#B9770E', bg: '#FEF6E6', icon: 'alert-circle', guidance: 'Monitor canal intake' },
+    moderate: { fg: '#92590A', bg: '#FEF6E6', icon: 'alert-circle', guidance: 'Monitor canal intake' },
     high: { fg: '#C84B2F', bg: '#FCEEEB', icon: 'warning', guidance: 'Brackish intrusion — avoid drinking' },
     critical: { fg: '#B91C1C', bg: '#FDECEC', icon: 'close-circle', guidance: 'Severe salinity alert' },
   },

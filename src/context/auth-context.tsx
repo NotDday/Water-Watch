@@ -16,8 +16,9 @@ type AuthContextValue = {
   user: User | null;
   loading: boolean;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signIn: (email: string, password: string) => Promise<{ error: Error | null; code?: string }>;
   signOut: () => Promise<void>;
+  resendConfirmation: (email: string) => Promise<{ error: Error | null }>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -62,6 +63,24 @@ export function AuthProvider({ children }: PropsWithChildren) {
           email,
           password,
         });
+        // Supabase returns "Invalid login credentials" for both wrong password
+        // and unconfirmed email. Surface a clearer message for the latter.
+        if (error) {
+          const code = (error as { code?: string }).code ?? "";
+          if (code === "email_not_confirmed") {
+            return {
+              error: Object.assign(new Error("Please confirm your email before signing in."), {
+                code,
+              }),
+              code,
+            };
+          }
+        }
+        return { error, code: (error as { code?: string } | null)?.code };
+      },
+
+      resendConfirmation: async (email) => {
+        const { error } = await supabase.auth.resend({ type: "signup", email });
         return { error };
       },
 
