@@ -45,4 +45,21 @@ Desktop.ini
 .claude/
 .vscode/
 
+# Local research archive
+salinity-forecasting/archive/
+
+# Local backup
+prepare_salinity_data.py.save
+
+# Local editor settings
+.vscode/settings.json
+
 expo-env.d.ts
+# Local research archive
+salinity-forecasting/archive/
+
+# Local backup
+prepare_salinity_data.py.save
+
+# Local editor settings
+.vscode/settings.json
