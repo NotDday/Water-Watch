@@ -16,6 +16,7 @@ interface TabConfig {
 const TABS: TabConfig[] = [
   { name: 'index', label: 'Home', icon: 'water-outline', iconFocused: 'water' },
   { name: 'monitoring', label: 'Monitoring', icon: 'pulse-outline', iconFocused: 'pulse' },
+  { name: 'prediction', label: 'Prediction', icon: 'analytics-outline', iconFocused: 'analytics' },
   { name: 'complaints', label: 'Grievances', icon: 'flag-outline', iconFocused: 'flag' },
   { name: 'profile', label: 'Profile', icon: 'person-outline', iconFocused: 'person' },
 ];

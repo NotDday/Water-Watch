@@ -17,12 +17,35 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { GlassCard } from "@/components/ui/glass-card";
 import { GradientBackground } from "@/components/ui/gradient-background";
-import { type AppPalette } from "@/constants/theme";
+import { Palette, type AppPalette } from "@/constants/theme";
 import { useAuth } from "@/context/auth-context";
 import { useAppTheme } from "@/context/theme-context";
+import { LinearGradient } from "expo-linear-gradient";
+import Svg, {
+  Circle,
+  Defs,
+  RadialGradient,
+  Stop,
+} from "react-native-svg";
 
 const BRAND_COLOR = "#0B4F6C";
 const CARD_MAX_WIDTH = 448;
+const C = {
+  blue: Palette.accentBlue,
+  cyan: Palette.accentCyan,
+  indigo: Palette.accentPurple,
+  teal: Palette.accentGreen,
+};
+
+const BRAND_GRADIENT = [
+  BRAND_COLOR,
+  Palette.accentBlue,
+] as const;
+
+const SUBMIT_GRADIENT = [
+  Palette.accentBlue,
+  Palette.accentCyan,
+] as const;
 
 type FieldName = "email" | "password";
 

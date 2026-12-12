@@ -164,6 +164,23 @@ function StationCard({ station, readings, prediction, index, expanded, onToggle 
               accent={Palette.accentOrange}
             />
             <MetricRow
+              icon={
+                <MaterialCommunityIcons
+                  name="waves"
+                  size={14}
+                  color={Palette.accentPurple}
+                />
+              }
+              label="Estimated Salinity"
+              value={
+                readings?.estimated_salinity_psu != null
+                  ? readings.estimated_salinity_psu.toFixed(2)
+                  : "—"
+              }
+              unit="PSU"
+              accent={Palette.accentPurple}
+            />
+            <MetricRow
               icon={<Ionicons name="water-outline" size={14} color={Palette.accentBlue} />}
               label="Water Level"
               value={readings?.water_level != null ? readings.water_level.toFixed(2) : "—"}

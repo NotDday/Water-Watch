@@ -87,6 +87,79 @@ export function useSensors(stationId: string | null) {
   return { sensors, loading };
 }
 
+// Fetch the latest +15m and +30m salinity forecasts for each sensor
+export function useSalinityForecasts(sensorIds: string[]) {
+  type SalinityForecast =
+    Database["public"]["Tables"]["salinity_forecasts"]["Row"];
+
+  const [forecasts, setForecasts] = useState<
+    Record<string, Partial<Record<15 | 30, SalinityForecast>>>
+  >({});
+  const [loading, setLoading] = useState(false);
+
+  const key = sensorIds.join(",");
+
+  const fetchForecasts = useCallback(async () => {
+    const ids = key ? key.split(",") : [];
+
+    if (ids.length === 0) {
+      setForecasts({});
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+
+    const { data, error } = await supabase
+      .from("salinity_forecasts")
+      .select("*")
+      .in("sensor_id", ids)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Salinity forecasts fetch error:", error.message);
+      setLoading(false);
+      return;
+    }
+
+    const map: Record<
+      string,
+      Partial<Record<15 | 30, SalinityForecast>>
+    > = {};
+
+    for (const forecast of data ?? []) {
+      const horizon = forecast.horizon_minutes;
+
+      if (horizon !== 15 && horizon !== 30) continue;
+
+      map[forecast.sensor_id] ??= {};
+
+      if (!map[forecast.sensor_id][horizon]) {
+        map[forecast.sensor_id][horizon] = forecast;
+      }
+    }
+
+    setForecasts(map);
+    setLoading(false);
+  }, [key]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const run = async () => {
+      await fetchForecasts();
+    };
+
+    if (!cancelled) run();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchForecasts]);
+
+  return { forecasts, loading, refresh: fetchForecasts };
+}
+
 // Fetch the latest reading for every selected sensor
 export function useLatestReadings(sensorIds: string[]) {
   const [readings, setReadings] = useState<

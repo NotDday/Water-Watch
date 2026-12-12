@@ -597,7 +597,7 @@ const getStyles = (themePalette: AppPalette, scale = 1, wide = false) => {
       paddingHorizontal: 10,
       paddingVertical: 4,
       borderRadius: 999,
-      backgroundColor: themePalette.bgElevated ?? themePalette.bgCard,
+      backgroundColor: themePalette.bgElevated,
     },
     samplePillText: { fontSize: 11, fontWeight: "600", color: themePalette.textSecondary },
 

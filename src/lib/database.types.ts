@@ -92,6 +92,7 @@ export type Database = {
         Relationships: [];
       };
 
+      
       sensor_readings: {
         Row: {
           id: string;
@@ -101,6 +102,7 @@ export type Database = {
           ph: number;
           temperature: number;
           water_level: number;
+          estimated_salinity_psu: number | null;
           recorded_at: string;
         };
         Insert: {
@@ -111,6 +113,7 @@ export type Database = {
           ph: number;
           temperature: number;
           water_level: number;
+          estimated_salinity_psu?: number | null;
           recorded_at?: string;
         };
         Update: {
@@ -120,7 +123,39 @@ export type Database = {
           ph?: number;
           temperature?: number;
           water_level?: number;
+          estimated_salinity_psu?: number | null;
           recorded_at?: string;
+        };
+        Relationships: [];
+      };
+
+      salinity_forecasts: {
+        Row: {
+          id: string;
+          sensor_id: string;
+          created_at: string;
+          target_time: string;
+          horizon_minutes: number;
+          predicted_salinity_psu: number;
+          model_name: string;
+          model_version: string | null;
+        };
+        Insert: {
+          id?: string;
+          sensor_id: string;
+          created_at?: string;
+          target_time: string;
+          horizon_minutes: number;
+          predicted_salinity_psu: number;
+          model_name?: string;
+          model_version?: string | null;
+        };
+        Update: {
+          target_time?: string;
+          horizon_minutes?: number;
+          predicted_salinity_psu?: number;
+          model_name?: string;
+          model_version?: string | null;
         };
         Relationships: [];
       };

@@ -1,0 +1,70 @@
+[
+    {
+        "horizon_minutes": 15,
+        "model_file": "salinity_regression_15m.cbm",
+        "mae_psu": 0.516633517643186,
+        "rmse_psu": 1.400279637542078,
+        "r2": 0.976927845167221,
+        "persistence_mae_psu": 0.43216878402903813,
+        "persistence_rmse_psu": 1.4452094700206923,
+        "features": [
+            "EC_lag0",
+            "EC_lag1",
+            "EC_lag2",
+            "EC_lag3",
+            "Temperature_lag0",
+            "Temperature_lag1",
+            "Temperature_lag2",
+            "Temperature_lag3",
+            "EC_change_1",
+            "EC_change_2",
+            "EC_change_4",
+            "Temperature_change_1",
+            "Temperature_change_2",
+            "Temperature_change_4",
+            "EC_rolling_mean",
+            "EC_rolling_std",
+            "Temperature_rolling_mean",
+            "Temperature_rolling_std"
+        ],
+        "input_parameters": [
+            "EC",
+            "Temperature"
+        ],
+        "sampling_interval": "15 minutes"
+    },
+    {
+        "horizon_minutes": 30,
+        "model_file": "salinity_regression_30m.cbm",
+        "mae_psu": 0.9068166313280984,
+        "rmse_psu": 1.9753638077956306,
+        "r2": 0.9540925847677775,
+        "persistence_mae_psu": 0.8644991896272285,
+        "persistence_rmse_psu": 2.044033416899128,
+        "features": [
+            "EC_lag0",
+            "EC_lag1",
+            "EC_lag2",
+            "EC_lag3",
+            "Temperature_lag0",
+            "Temperature_lag1",
+            "Temperature_lag2",
+            "Temperature_lag3",
+            "EC_change_1",
+            "EC_change_2",
+            "EC_change_4",
+            "Temperature_change_1",
+            "Temperature_change_2",
+            "Temperature_change_4",
+            "EC_rolling_mean",
+            "EC_rolling_std",
+            "Temperature_rolling_mean",
+            "Temperature_rolling_std"
+        ],
+        "input_parameters": [
+            "EC",
+            "Temperature"
+        ],
+        "sampling_interval": "15 minutes"
+    }
+]
